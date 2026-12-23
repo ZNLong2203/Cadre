@@ -425,14 +425,10 @@ export const DocConvertWorkspace = forwardRef<
               </div>
 
               {sourceViewMode === "visual" && sourceFormat === "docx" ? (
-                <div className="flex-1 overflow-y-auto bg-zinc-100/80 p-4 dark:bg-zinc-950/70">
-                  <div className="mx-auto min-h-[420px] max-w-[460px] rounded-md border border-zinc-200 bg-white px-7 py-6 shadow-sm">
-                    <div className="mb-4 flex items-center justify-between border-b border-blue-100 pb-2 text-[10px] font-medium text-blue-700">
-                      <span>DOCX</span>
-                      <span className="truncate pl-3 font-mono text-zinc-400">{file.name}</span>
-                    </div>
+                <div className="flex-1 overflow-y-auto bg-zinc-200/75 p-5 dark:bg-zinc-950/90">
+                  <div className="mx-auto min-h-[440px] w-full max-w-[440px] rounded-[3px] border border-zinc-300/80 bg-white px-7 py-8 shadow-md dark:border-zinc-700/60">
                     <div
-                      className="doc-sheet doc-sheet-docx"
+                      className="doc-sheet"
                       dangerouslySetInnerHTML={{ __html: effectiveHtml }}
                     />
                   </div>
@@ -547,7 +543,7 @@ export const DocConvertWorkspace = forwardRef<
                 <div className="flex-1 overflow-y-auto bg-zinc-200/75 p-5 dark:bg-zinc-950/90">
                   <div className="mx-auto flex min-h-[440px] w-full max-w-[440px] flex-col justify-between rounded-[3px] border border-zinc-300/80 bg-white px-7 py-8 shadow-md dark:border-zinc-700/60">
                     <div
-                      className="doc-sheet doc-sheet-pdf"
+                      className="doc-sheet"
                       dangerouslySetInnerHTML={{ __html: effectiveHtml }}
                     />
                     <div className="mt-8 border-t border-zinc-100 pt-3 text-center font-mono text-[10px] text-zinc-400">
@@ -556,16 +552,10 @@ export const DocConvertWorkspace = forwardRef<
                   </div>
                 </div>
               ) : target === "docx" ? (
-                <div className="flex-1 overflow-y-auto bg-zinc-100/85 p-5 dark:bg-zinc-950/80">
-                  <div className="mx-auto min-h-[420px] w-full max-w-[460px] rounded-md border border-zinc-200 bg-white px-7 py-7 shadow-sm">
-                    <div className="mb-4 flex items-center justify-between border-b border-blue-100 pb-2 text-[10px] font-medium text-blue-700">
-                      <span>Word Document (.docx)</span>
-                      <span className="truncate pl-3 font-mono text-zinc-400">
-                        {baseName}.docx
-                      </span>
-                    </div>
+                <div className="flex-1 overflow-y-auto bg-zinc-200/75 p-5 dark:bg-zinc-950/90">
+                  <div className="mx-auto min-h-[440px] w-full max-w-[440px] rounded-[3px] border border-zinc-300/80 bg-white px-7 py-8 shadow-md dark:border-zinc-700/60">
                     <div
-                      className="doc-sheet doc-sheet-docx"
+                      className="doc-sheet"
                       dangerouslySetInnerHTML={{ __html: effectiveHtml }}
                     />
                   </div>

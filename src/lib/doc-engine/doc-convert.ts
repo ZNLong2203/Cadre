@@ -307,7 +307,7 @@ export function parseInlineMarkdownRuns(line: string): InlineDocRun[] {
   return runs.length > 0 ? runs : [{ text: line }];
 }
 
-function toDocxTextRuns(line: string, baseSize = 22): TextRun[] {
+function toDocxTextRuns(line: string, baseSize = 22, color = "18181B"): TextRun[] {
   return parseInlineMarkdownRuns(line).map(
     (run) =>
       new TextRun({
@@ -315,7 +315,8 @@ function toDocxTextRuns(line: string, baseSize = 22): TextRun[] {
         size: run.code ? baseSize - 2 : baseSize,
         bold: run.bold,
         italics: run.italics,
-        font: run.code ? "Courier New" : undefined,
+        color,
+        font: run.code ? "Courier New" : "Calibri",
       })
   );
 }
@@ -337,35 +338,35 @@ export async function buildDocxFromMarkdown(
     if (line.startsWith("# ")) {
       children.push(
         new Paragraph({
-          children: toDocxTextRuns(line.slice(2).trim(), 32),
+          children: toDocxTextRuns(line.slice(2).trim(), 32, "09090B"),
           heading: HeadingLevel.HEADING_1,
         })
       );
     } else if (line.startsWith("## ")) {
       children.push(
         new Paragraph({
-          children: toDocxTextRuns(line.slice(3).trim(), 28),
+          children: toDocxTextRuns(line.slice(3).trim(), 28, "09090B"),
           heading: HeadingLevel.HEADING_2,
         })
       );
     } else if (line.startsWith("### ")) {
       children.push(
         new Paragraph({
-          children: toDocxTextRuns(line.slice(4).trim(), 24),
+          children: toDocxTextRuns(line.slice(4).trim(), 24, "09090B"),
           heading: HeadingLevel.HEADING_3,
         })
       );
     } else if (/^[-*]\s+/.test(line)) {
       children.push(
         new Paragraph({
-          children: toDocxTextRuns(line.replace(/^[-*]\s+/, ""), 22),
+          children: toDocxTextRuns(line.replace(/^[-*]\s+/, ""), 22, "18181B"),
           bullet: { level: 0 },
         })
       );
     } else {
       children.push(
         new Paragraph({
-          children: toDocxTextRuns(line, 22),
+          children: toDocxTextRuns(line, 22, "18181B"),
         })
       );
     }
@@ -574,7 +575,7 @@ export async function renderDocumentTextToPdfBytes(
       await drawWrapped(
         trimmed.slice(3),
         "700 30px Inter, system-ui, -apple-system, sans-serif",
-        "#18181b",
+        "#09090b",
         42
       );
     } else if (trimmed.startsWith("### ")) {
@@ -582,13 +583,13 @@ export async function renderDocumentTextToPdfBytes(
       await drawWrapped(
         trimmed.slice(4),
         "600 26px Inter, system-ui, -apple-system, sans-serif",
-        "#27272a",
+        "#09090b",
         38
       );
     } else if (/^[-*]\s+/.test(trimmed)) {
       await ensureSpace(lineH);
       if (ctx) {
-        ctx.fillStyle = "#f97316";
+        ctx.fillStyle = "#18181b";
         ctx.beginPath();
         ctx.arc(padX + 10, y - 8, 5, 0, Math.PI * 2);
         ctx.fill();
@@ -602,7 +603,7 @@ export async function renderDocumentTextToPdfBytes(
         padX + 28,
         maxTextW - 28,
         "400 24px Inter, system-ui, -apple-system, sans-serif",
-        "#27272a",
+        "#18181b",
         lineH
       );
     } else {
