@@ -200,34 +200,57 @@ export const PdfOrganizeWorkspace = forwardRef<
                       : "border-zinc-200/85 dark:border-zinc-800"
                   )}
                 >
+                  <div className="mb-2 flex items-center justify-between gap-2 px-0.5">
+                    <button
+                      type="button"
+                      onClick={() => toggleSelect(p.id)}
+                      aria-pressed={p.selected}
+                      className="flex min-w-0 items-center gap-2 rounded-md text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-orange-500"
+                    >
+                      <span
+                        className={cn(
+                          "flex h-4.5 w-4.5 shrink-0 items-center justify-center rounded-md border transition-colors",
+                          p.selected
+                            ? "border-orange-500 bg-orange-500 text-white shadow-xs"
+                            : "border-zinc-300 bg-white group-hover:border-orange-400 dark:border-zinc-600 dark:bg-zinc-950"
+                        )}
+                      >
+                        {p.selected && <Check className="h-3 w-3" strokeWidth={3} />}
+                      </span>
+                      <span
+                        className={cn(
+                          "truncate text-xs font-semibold tabular-nums",
+                          p.selected
+                            ? "text-orange-600 dark:text-orange-400"
+                            : "text-zinc-700 dark:text-zinc-200"
+                        )}
+                      >
+                        {t.docs.pageLabel} {idx + 1}
+                      </span>
+                    </button>
+                    {p.rotation !== 0 && (
+                      <span className="shrink-0 rounded bg-zinc-100 px-1.5 py-0.5 font-mono text-[10px] font-medium text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">
+                        {p.rotation}°
+                      </span>
+                    )}
+                  </div>
+
                   <button
                     type="button"
                     onClick={() => toggleSelect(p.id)}
                     aria-pressed={p.selected}
-                    className="relative flex aspect-[3/4] w-full items-center justify-center overflow-hidden rounded-lg bg-zinc-100 dark:bg-zinc-950"
+                    aria-label={`${t.docs.pageLabel} ${idx + 1}`}
+                    className="relative flex aspect-[3/4] w-full items-center justify-center overflow-hidden rounded-lg border border-zinc-200/75 bg-zinc-100 p-1.5 transition-colors hover:border-orange-500/50 dark:border-zinc-800 dark:bg-zinc-950"
                   >
                     {thumb && (
                       /* eslint-disable-next-line @next/next/no-img-element */
                       <img
                         src={thumb}
-                        alt={`Page ${idx + 1}`}
+                        alt={`${t.docs.pageLabel} ${idx + 1}`}
                         style={{ transform: `rotate(${p.rotation}deg)` }}
-                        className="max-h-full max-w-full object-contain transition-transform duration-150"
+                        className="max-h-full max-w-full rounded-xs object-contain transition-transform duration-150"
                       />
                     )}
-                    <span
-                      className={cn(
-                        "absolute top-2 left-2 flex h-5 w-5 items-center justify-center rounded-md border text-white transition-colors",
-                        p.selected
-                          ? "border-orange-500 bg-orange-500"
-                          : "border-zinc-400/70 bg-white/80 dark:bg-zinc-900/80"
-                      )}
-                    >
-                      {p.selected && <Check className="h-3.5 w-3.5" strokeWidth={3} />}
-                    </span>
-                    <span className="absolute right-2 bottom-2 rounded bg-zinc-950/75 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-white">
-                      {idx + 1}
-                    </span>
                   </button>
 
                   <div className="mt-2 flex items-center justify-between gap-1">
@@ -236,6 +259,8 @@ export const PdfOrganizeWorkspace = forwardRef<
                         type="button"
                         disabled={idx === 0}
                         onClick={() => movePage(idx, -1)}
+                        title={t.docs.moveLeft}
+                        aria-label={t.docs.moveLeft}
                         className="rounded p-1 text-zinc-500 hover:bg-zinc-100 disabled:opacity-30 dark:hover:bg-zinc-800"
                       >
                         <ArrowLeft className="h-3.5 w-3.5" />
@@ -244,6 +269,8 @@ export const PdfOrganizeWorkspace = forwardRef<
                         type="button"
                         disabled={idx === pages.length - 1}
                         onClick={() => movePage(idx, 1)}
+                        title={t.docs.moveRight}
+                        aria-label={t.docs.moveRight}
                         className="rounded p-1 text-zinc-500 hover:bg-zinc-100 disabled:opacity-30 dark:hover:bg-zinc-800"
                       >
                         <ArrowRight className="h-3.5 w-3.5" />
@@ -294,7 +321,7 @@ export const PdfOrganizeWorkspace = forwardRef<
               {file.name}
             </p>
             <p className="font-mono text-xs text-zinc-500">
-              {pages.length} {t.docs.pages} · {selectedPages.length} selected
+              {pages.length} {t.docs.pages} · {selectedPages.length} {t.docs.selectedCount}
             </p>
           </div>
 

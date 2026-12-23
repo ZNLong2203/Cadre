@@ -107,6 +107,8 @@ export interface Dictionary {
   };
   docs: {
     pages: string;
+    pageLabel: string;
+    selectedCount: string;
     addPdfs: string;
     addImages: string;
     mergeTitle: string;
@@ -129,6 +131,8 @@ export interface Dictionary {
     deletePage: string;
     moveUp: string;
     moveDown: string;
+    moveLeft: string;
+    moveRight: string;
     pdfToImgTab: string;
     imgToPdfTab: string;
     scaleLabel: string;
@@ -591,6 +595,8 @@ export const dictionaries: Record<Locale, Dictionary> = {
     },
     docs: {
       pages: "pages",
+      pageLabel: "Page",
+      selectedCount: "selected",
       addPdfs: "Add PDFs",
       addImages: "Add Images",
       mergeTitle: "PDF Queue",
@@ -613,6 +619,8 @@ export const dictionaries: Record<Locale, Dictionary> = {
       deletePage: "Delete",
       moveUp: "Move up",
       moveDown: "Move down",
+      moveLeft: "Move left",
+      moveRight: "Move right",
       pdfToImgTab: "PDF → Images",
       imgToPdfTab: "Images → PDF",
       scaleLabel: "Resolution",
@@ -1094,6 +1102,8 @@ export const dictionaries: Record<Locale, Dictionary> = {
     },
     docs: {
       pages: "trang",
+      pageLabel: "Trang",
+      selectedCount: "đã chọn",
       addPdfs: "Thêm PDF",
       addImages: "Thêm ảnh",
       mergeTitle: "Danh sách PDF",
@@ -1116,6 +1126,8 @@ export const dictionaries: Record<Locale, Dictionary> = {
       deletePage: "Xoá",
       moveUp: "Lên",
       moveDown: "Xuống",
+      moveLeft: "Chuyển sang trái",
+      moveRight: "Chuyển sang phải",
       pdfToImgTab: "PDF → Ảnh",
       imgToPdfTab: "Ảnh → PDF",
       scaleLabel: "Độ phân giải",

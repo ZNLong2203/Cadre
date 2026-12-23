@@ -247,16 +247,21 @@ export const PdfImageWorkspace = forwardRef<
                   key={th.pageIndex}
                   className="flex flex-col rounded-xl border border-zinc-200/85 bg-white p-2.5 shadow-xs dark:border-zinc-800 dark:bg-zinc-900"
                 >
-                  <div className="relative flex aspect-[3/4] items-center justify-center overflow-hidden rounded-lg bg-zinc-100 dark:bg-zinc-950">
+                  <div className="mb-2 flex items-center justify-between px-0.5">
+                    <span className="text-xs font-semibold tabular-nums text-zinc-700 dark:text-zinc-200">
+                      {t.docs.pageLabel} {th.pageIndex + 1}
+                    </span>
+                    <span className="rounded bg-zinc-100 px-1.5 py-0.5 font-mono text-[10px] font-medium text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400">
+                      {imgFormat.replace("image/", "").toUpperCase()}
+                    </span>
+                  </div>
+                  <div className="relative flex aspect-[3/4] items-center justify-center overflow-hidden rounded-lg border border-zinc-200/75 bg-zinc-100 p-1.5 dark:border-zinc-800 dark:bg-zinc-950">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src={th.dataUrl}
-                      alt={`Page ${th.pageIndex + 1}`}
-                      className="max-h-full max-w-full object-contain"
+                      alt={`${t.docs.pageLabel} ${th.pageIndex + 1}`}
+                      className="max-h-full max-w-full rounded-xs object-contain"
                     />
-                    <span className="absolute right-2 bottom-2 rounded bg-zinc-950/75 px-1.5 py-0.5 font-mono text-[10px] text-white">
-                      {th.pageIndex + 1}
-                    </span>
                   </div>
                   <div className="mt-2.5 flex items-center gap-1.5">
                     <button
