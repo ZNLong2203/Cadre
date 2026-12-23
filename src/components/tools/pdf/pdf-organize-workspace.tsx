@@ -59,11 +59,11 @@ export const PdfOrganizeWorkspace = forwardRef<
   const [isExporting, setIsExporting] = useState(false);
 
   useEffect(() => {
-    let cancelled = false;
+    const controller = new AbortController();
     setLoading(true);
-    renderPdfThumbnails(file, 260)
+    renderPdfThumbnails(file, 260, undefined, controller.signal)
       .then((thumbs) => {
-        if (cancelled) return;
+        if (controller.signal.aborted) return;
         const nextMap = new Map<number, string>();
         const nextPages: PdfPageEdit[] = thumbs.map((th) => {
           nextMap.set(th.pageIndex, th.dataUrl);
@@ -77,11 +77,12 @@ export const PdfOrganizeWorkspace = forwardRef<
         setThumbMap(nextMap);
         setPages(nextPages);
       })
+      .catch(() => {})
       .finally(() => {
-        if (!cancelled) setLoading(false);
+        if (!controller.signal.aborted) setLoading(false);
       });
     return () => {
-      cancelled = true;
+      controller.abort();
     };
   }, [file]);
 

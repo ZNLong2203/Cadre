@@ -21,6 +21,7 @@ import {
 import { useLocale } from "@/components/providers/locale-provider";
 import { imagesToPdfBytes } from "@/lib/doc-engine/pdf-core";
 import {
+  renderAllPdfPagesToBlobs,
   renderPdfPageToBlob,
   renderPdfThumbnails,
   type PdfThumbnail,
@@ -68,6 +69,7 @@ export const PdfImageWorkspace = forwardRef<
   const [imgFormat, setImgFormat] = useState<"image/png" | "image/jpeg" | "image/webp">("image/png");
   const [scale, setScale] = useState<1 | 2 | 3>(2);
   const [isExporting, setIsExporting] = useState(false);
+  const [zipProgress, setZipProgress] = useState<{ done: number; total: number } | null>(null);
 
   // Images -> PDF state
   const [packImages, setPackImages] = useState<Array<{ id: string; file: File; url: string }>>([]);
@@ -78,17 +80,18 @@ export const PdfImageWorkspace = forwardRef<
 
   useEffect(() => {
     if (pdfFile && tab === "pdf-to-img") {
-      let cancelled = false;
+      const controller = new AbortController();
       setLoadingPdf(true);
-      renderPdfThumbnails(pdfFile, 280)
+      renderPdfThumbnails(pdfFile, 280, undefined, controller.signal)
         .then((res) => {
-          if (!cancelled) setThumbs(res);
+          if (!controller.signal.aborted) setThumbs(res);
         })
+        .catch(() => {})
         .finally(() => {
-          if (!cancelled) setLoadingPdf(false);
+          if (!controller.signal.aborted) setLoadingPdf(false);
         });
       return () => {
-        cancelled = true;
+        controller.abort();
       };
     }
   }, [pdfFile, tab]);
@@ -125,24 +128,29 @@ export const PdfImageWorkspace = forwardRef<
   const handleDownloadAllZip = useCallback(async () => {
     if (!pdfFile || thumbs.length === 0) return;
     setIsExporting(true);
+    setZipProgress({ done: 0, total: thumbs.length });
     onExportingChange?.(true);
     try {
-      const items: Array<{ filename: string; blob: Blob }> = [];
-      for (const th of thumbs) {
-        const { blob } = await renderPdfPageToBlob(pdfFile, th.pageIndex, scale, imgFormat, 0.92);
-        items.push({
-          filename: `${baseName}-page-${String(th.pageIndex + 1).padStart(2, "0")}.${ext}`,
-          blob,
-        });
-      }
+      const rendered = await renderAllPdfPagesToBlobs(
+        pdfFile,
+        scale,
+        imgFormat,
+        0.92,
+        (done, total) => setZipProgress({ done, total })
+      );
+      const items = rendered.map((r) => ({
+        filename: `${baseName}-page-${String(r.pageNumber).padStart(2, "0")}.${ext}`,
+        blob: r.blob,
+      }));
       const zip = await createBatchZipBlob(items);
       downloadBlob(zip, `${baseName}-images.zip`);
       onNotify?.(t.toast.zipDownloaded, "success");
     } finally {
       setIsExporting(false);
+      setZipProgress(null);
       onExportingChange?.(false);
     }
-  }, [pdfFile, thumbs, scale, imgFormat, baseName, ext, onExportingChange, onNotify, t.toast.zipDownloaded]);
+  }, [pdfFile, thumbs.length, scale, imgFormat, baseName, ext, onExportingChange, onNotify, t.toast.zipDownloaded]);
 
   const handleCreatePdfFromImages = useCallback(async () => {
     if (packImages.length === 0) return;
@@ -497,7 +505,11 @@ export const PdfImageWorkspace = forwardRef<
               className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 text-sm font-semibold text-white hover:bg-emerald-500 disabled:opacity-60"
             >
               <FileArchive className="h-4 w-4" />
-              <span>{t.docs.downloadAllZip}</span>
+              <span>
+                {zipProgress
+                  ? `${zipProgress.done} / ${zipProgress.total}`
+                  : t.docs.downloadAllZip}
+              </span>
             </button>
           ) : (
             <button

@@ -21,7 +21,8 @@ export interface PdfThumbnail {
 export async function renderPdfThumbnails(
   file: File | ArrayBuffer | Uint8Array,
   maxThumbWidth = 280,
-  limitPages?: number
+  limitPages?: number,
+  signal?: AbortSignal
 ): Promise<PdfThumbnail[]> {
   const pdfjs = await getPdfJs();
   const data =
@@ -32,36 +33,46 @@ export async function renderPdfThumbnails(
         : new Uint8Array(file);
 
   const loadingTask = pdfjs.getDocument({ data });
-  const pdf = await loadingTask.promise;
-  const count = limitPages ? Math.min(pdf.numPages, limitPages) : pdf.numPages;
-  const thumbs: PdfThumbnail[] = [];
+  const abortHandler = () => {
+    void loadingTask.destroy();
+  };
+  signal?.addEventListener("abort", abortHandler, { once: true });
 
-  for (let i = 1; i <= count; i++) {
-    const page = await pdf.getPage(i);
-    const baseViewport = page.getViewport({ scale: 1 });
-    const scale = Math.min(1.5, maxThumbWidth / Math.max(1, baseViewport.width));
-    const viewport = page.getViewport({ scale });
+  try {
+    const pdf = await loadingTask.promise;
+    const count = limitPages ? Math.min(pdf.numPages, limitPages) : pdf.numPages;
+    const thumbs: PdfThumbnail[] = [];
 
-    const canvas = document.createElement("canvas");
-    canvas.width = Math.max(1, Math.round(viewport.width));
-    canvas.height = Math.max(1, Math.round(viewport.height));
-    const ctx = canvas.getContext("2d");
-    if (ctx) {
-      ctx.fillStyle = "#ffffff";
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-      await page.render({ canvasContext: ctx, viewport, canvas }).promise;
+    for (let i = 1; i <= count; i++) {
+      if (signal?.aborted) break;
+      const page = await pdf.getPage(i);
+      const baseViewport = page.getViewport({ scale: 1 });
+      const scale = Math.min(1.5, maxThumbWidth / Math.max(1, baseViewport.width));
+      const viewport = page.getViewport({ scale });
+
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.round(viewport.width));
+      canvas.height = Math.max(1, Math.round(viewport.height));
+      const ctx = canvas.getContext("2d");
+      if (ctx) {
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        await page.render({ canvasContext: ctx, viewport, canvas }).promise;
+      }
+
+      thumbs.push({
+        pageIndex: i - 1,
+        dataUrl: canvas.toDataURL("image/jpeg", 0.82),
+        width: Math.round(baseViewport.width),
+        height: Math.round(baseViewport.height),
+      });
     }
 
-    thumbs.push({
-      pageIndex: i - 1,
-      dataUrl: canvas.toDataURL("image/jpeg", 0.82),
-      width: Math.round(baseViewport.width),
-      height: Math.round(baseViewport.height),
-    });
+    return thumbs;
+  } finally {
+    signal?.removeEventListener("abort", abortHandler);
+    await loadingTask.destroy().catch(() => {});
   }
-
-  await loadingTask.destroy();
-  return thumbs;
 }
 
 export async function renderPdfPageToBlob(
@@ -74,23 +85,70 @@ export async function renderPdfPageToBlob(
   const pdfjs = await getPdfJs();
   const data = new Uint8Array(await file.arrayBuffer());
   const loadingTask = pdfjs.getDocument({ data });
-  const pdf = await loadingTask.promise;
-  const page = await pdf.getPage(Math.max(1, Math.min(pdf.numPages, pageIndex + 1)));
-  const viewport = page.getViewport({ scale });
+  try {
+    const pdf = await loadingTask.promise;
+    const page = await pdf.getPage(Math.max(1, Math.min(pdf.numPages, pageIndex + 1)));
+    const viewport = page.getViewport({ scale });
 
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.max(1, Math.round(viewport.width));
-  canvas.height = Math.max(1, Math.round(viewport.height));
-  const ctx = canvas.getContext("2d");
-  if (ctx) {
-    ctx.fillStyle = "#ffffff";
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-    await page.render({ canvasContext: ctx, viewport, canvas }).promise;
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(viewport.width));
+    canvas.height = Math.max(1, Math.round(viewport.height));
+    const ctx = canvas.getContext("2d");
+    if (ctx) {
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      await page.render({ canvasContext: ctx, viewport, canvas }).promise;
+    }
+
+    const blob = await canvasToBlob(canvas, format, format === "image/png" ? undefined : quality);
+    return { blob, width: canvas.width, height: canvas.height };
+  } finally {
+    await loadingTask.destroy().catch(() => {});
   }
+}
 
-  await loadingTask.destroy();
-  const blob = await canvasToBlob(canvas, format, format === "image/png" ? undefined : quality);
-  return { blob, width: canvas.width, height: canvas.height };
+/**
+ * Opens the PDF once and renders all pages sequentially with live progress,
+ * avoiding repeated full-file parsing during batch ZIP exports.
+ */
+export async function renderAllPdfPagesToBlobs(
+  file: File,
+  scale = 2,
+  format: "image/png" | "image/jpeg" | "image/webp" = "image/png",
+  quality = 0.92,
+  onProgress?: (done: number, total: number) => void
+): Promise<Array<{ pageNumber: number; blob: Blob; width: number; height: number }>> {
+  const pdfjs = await getPdfJs();
+  const data = new Uint8Array(await file.arrayBuffer());
+  const loadingTask = pdfjs.getDocument({ data });
+  try {
+    const pdf = await loadingTask.promise;
+    const total = pdf.numPages;
+    const out: Array<{ pageNumber: number; blob: Blob; width: number; height: number }> = [];
+
+    for (let i = 1; i <= total; i++) {
+      const page = await pdf.getPage(i);
+      const viewport = page.getViewport({ scale });
+
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.round(viewport.width));
+      canvas.height = Math.max(1, Math.round(viewport.height));
+      const ctx = canvas.getContext("2d");
+      if (ctx) {
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        await page.render({ canvasContext: ctx, viewport, canvas }).promise;
+      }
+
+      const blob = await canvasToBlob(canvas, format, format === "image/png" ? undefined : quality);
+      out.push({ pageNumber: i, blob, width: canvas.width, height: canvas.height });
+      onProgress?.(i, total);
+    }
+
+    return out;
+  } finally {
+    await loadingTask.destroy().catch(() => {});
+  }
 }
 
 export async function extractPdfTextByPage(
@@ -99,34 +157,37 @@ export async function extractPdfTextByPage(
   const pdfjs = await getPdfJs();
   const data = new Uint8Array(await file.arrayBuffer());
   const loadingTask = pdfjs.getDocument({ data });
-  const pdf = await loadingTask.promise;
-  const pages: Array<{ pageNumber: number; lines: string[] }> = [];
+  try {
+    const pdf = await loadingTask.promise;
+    const pages: Array<{ pageNumber: number; lines: string[] }> = [];
 
-  for (let p = 1; p <= pdf.numPages; p++) {
-    const page = await pdf.getPage(p);
-    const textContent = await page.getTextContent();
-    const rows = new Map<number, Array<{ x: number; text: string }>>();
+    for (let p = 1; p <= pdf.numPages; p++) {
+      const page = await pdf.getPage(p);
+      const textContent = await page.getTextContent();
+      const rows = new Map<number, Array<{ x: number; text: string }>>();
 
-    for (const item of textContent.items) {
-      if (!("str" in item) || !item.str.trim()) continue;
-      const yBucket = Math.round(item.transform[5] / 4) * 4;
-      const list = rows.get(yBucket) ?? [];
-      list.push({ x: item.transform[4], text: item.str });
-      rows.set(yBucket, list);
+      for (const item of textContent.items) {
+        if (!("str" in item) || !item.str.trim()) continue;
+        const yBucket = Math.round(item.transform[5] / 4) * 4;
+        const list = rows.get(yBucket) ?? [];
+        list.push({ x: item.transform[4], text: item.str });
+        rows.set(yBucket, list);
+      }
+
+      // Sort top-to-bottom (descending PDF Y coordinate)
+      const sortedYs = Array.from(rows.keys()).sort((a, b) => b - a);
+      const lines = sortedYs.map((y) => {
+        const cells = (rows.get(y) ?? []).sort((a, b) => a.x - b.x);
+        return cells.map((c) => c.text).join(" ").replace(/\s+/g, " ").trim();
+      });
+
+      pages.push({ pageNumber: p, lines: lines.filter(Boolean) });
     }
 
-    // Sort top-to-bottom (descending PDF Y coordinate)
-    const sortedYs = Array.from(rows.keys()).sort((a, b) => b - a);
-    const lines = sortedYs.map((y) => {
-      const cells = (rows.get(y) ?? []).sort((a, b) => a.x - b.x);
-      return cells.map((c) => c.text).join(" ").replace(/\s+/g, " ").trim();
-    });
-
-    pages.push({ pageNumber: p, lines: lines.filter(Boolean) });
+    return pages;
+  } finally {
+    await loadingTask.destroy().catch(() => {});
   }
-
-  await loadingTask.destroy();
-  return pages;
 }
 
 /**

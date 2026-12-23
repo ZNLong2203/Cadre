@@ -306,26 +306,42 @@ export function applyPixelEnhancements(
     working = denoised;
   }
 
-  // Unsharp mask sharpening
+  // 8-neighbor Gaussian 3×3 luminance-only unsharp mask:
+  // sharpens structural detail sharply with zero RGB chroma fringing.
   if (settings.sharpness > 0 && width >= 3 && height >= 3) {
-    const amount = (settings.sharpness / 100) * 1.35;
+    const amount = (settings.sharpness / 100) * 1.45;
+    const pixelCount = width * height;
+    const lum = new Float32Array(pixelCount);
+    for (let i = 0; i < pixelCount; i++) {
+      const idx = i * 4;
+      lum[i] = 0.299 * working[idx] + 0.587 * working[idx + 1] + 0.114 * working[idx + 2];
+    }
+
     const sharpened = new Uint8ClampedArray(working);
-
     for (let y = 1; y < height - 1; y++) {
+      const row = y * width;
       for (let x = 1; x < width - 1; x++) {
-        const idx = (y * width + x) * 4;
-        const up = idx - width * 4;
-        const down = idx + width * 4;
-        const left = idx - 4;
-        const right = idx + 4;
+        const p = row + x;
+        const idx = p * 4;
+        const up = p - width;
+        const down = p + width;
 
-        for (let c = 0; c < 3; c++) {
-          const center = working[idx + c];
-          const blur =
-            (working[up + c] + working[down + c] + working[left + c] + working[right + c]) *
-            0.25;
-          sharpened[idx + c] = clamp255(center + (center - blur) * amount);
-        }
+        const blurL =
+          (lum[up - 1] +
+            2 * lum[up] +
+            lum[up + 1] +
+            2 * lum[p - 1] +
+            4 * lum[p] +
+            2 * lum[p + 1] +
+            lum[down - 1] +
+            2 * lum[down] +
+            lum[down + 1]) /
+          16;
+
+        const delta = (lum[p] - blurL) * amount;
+        sharpened[idx] = clamp255(working[idx] + delta);
+        sharpened[idx + 1] = clamp255(working[idx + 1] + delta);
+        sharpened[idx + 2] = clamp255(working[idx + 2] + delta);
       }
     }
     working = sharpened;

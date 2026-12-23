@@ -539,10 +539,11 @@ export const EnhanceWorkspace = forwardRef<
             onClick={async () => {
               if (!htmlImage) return;
               const full = renderEnhancedCanvas(htmlImage, settings);
-              const blob = await canvasToBlob(full, format, format === "image/png" ? undefined : quality);
+              // Always hand off lossless PNG across tools to prevent generational compression loss
+              const blob = await canvasToBlob(full, "image/png");
               await onUseInStudio(
                 blob,
-                buildOutputFilename(image.name, full.width, full.height, format)
+                buildOutputFilename(image.name, full.width, full.height, "image/png")
               );
             }}
             className="inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-xl border border-zinc-200 bg-white px-3 text-xs font-semibold text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-200 dark:hover:bg-zinc-800"

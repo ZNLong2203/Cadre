@@ -13,6 +13,7 @@ import {
   Download,
   FileText,
   Loader2,
+  Printer,
 } from "lucide-react";
 import { useLocale } from "@/components/providers/locale-provider";
 import {
@@ -254,6 +255,53 @@ export const DocConvertWorkspace = forwardRef<
     [handleConvertDownload]
   );
 
+  const handlePrintVectorPdf = () => {
+    const bodyHtml =
+      sourceFormat === "docx" ? previewHtml : markdownToHtml(sourceText);
+    const iframe = document.createElement("iframe");
+    iframe.style.position = "fixed";
+    iframe.style.right = "0";
+    iframe.style.bottom = "0";
+    iframe.style.width = "0";
+    iframe.style.height = "0";
+    iframe.style.border = "0";
+    document.body.appendChild(iframe);
+
+    const doc = iframe.contentWindow?.document;
+    if (!doc) {
+      iframe.remove();
+      return;
+    }
+
+    doc.open();
+    doc.write(`<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8" />
+<title>${baseName}</title>
+<style>
+  @page { margin: 18mm; }
+  body { font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: #18181b; line-height: 1.6; font-size: 11pt; }
+  h1 { font-size: 20pt; margin: 0 0 12px; }
+  h2 { font-size: 15pt; margin: 18px 0 8px; }
+  h3 { font-size: 12.5pt; margin: 14px 0 6px; }
+  p { margin: 0 0 10px; }
+  ul, ol { margin: 0 0 12px; padding-left: 20px; }
+  table { border-collapse: collapse; width: 100%; margin: 12px 0; }
+  th, td { border: 1px solid #d4d4d8; padding: 6px 8px; text-align: left; }
+  code { font-family: ui-monospace, Menlo, monospace; background: #f4f4f5; padding: 1px 4px; border-radius: 3px; font-size: 10pt; }
+  pre { background: #f4f4f5; padding: 10px; border-radius: 6px; overflow-x: auto; }
+  img { max-width: 100%; height: auto; }
+</style>
+</head>
+<body>${bodyHtml}</body>
+</html>`);
+    doc.close();
+    iframe.contentWindow?.focus();
+    iframe.contentWindow?.print();
+    window.setTimeout(() => iframe.remove(), 1500);
+  };
+
   return (
     <main className="flex min-h-0 flex-1 flex-col lg:flex-row">
       <section className="studio-dot-grid flex-1 overflow-y-auto p-4 sm:p-6">
@@ -355,7 +403,7 @@ export const DocConvertWorkspace = forwardRef<
           </div>
         </div>
 
-        <div className="shrink-0 border-t border-zinc-200/90 bg-zinc-50/90 p-4 dark:border-zinc-800 dark:bg-zinc-900/80">
+        <div className="shrink-0 space-y-2 border-t border-zinc-200/90 bg-zinc-50/90 p-4 dark:border-zinc-800 dark:bg-zinc-900/80">
           <button
             type="button"
             disabled={isExporting || loading}
@@ -369,6 +417,17 @@ export const DocConvertWorkspace = forwardRef<
             )}
             <span>{t.docs.convertDownload}</span>
           </button>
+          {(sourceFormat === "docx" || sourceFormat === "md" || sourceFormat === "html") && (
+            <button
+              type="button"
+              disabled={loading}
+              onClick={handlePrintVectorPdf}
+              className="inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-xl border border-zinc-200 bg-white px-3 text-xs font-semibold text-zinc-700 hover:bg-zinc-100 disabled:opacity-60 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-200"
+            >
+              <Printer className="h-3.5 w-3.5" />
+              <span>Print / Vector PDF</span>
+            </button>
+          )}
         </div>
       </aside>
     </main>

@@ -7,6 +7,7 @@ import {
   useEffect,
   useRef,
   useState,
+  type MutableRefObject,
   type ReactNode,
 } from "react";
 import type { LoadedImage } from "@/lib/image-engine/types";
@@ -16,6 +17,8 @@ interface StudioSessionValue {
   imageBatchFiles: File[];
   pdfFiles: File[];
   docFile: File | null;
+  exportTriggerRef: MutableRefObject<(() => void) | null>;
+  registerExport: (fn: (() => void) | null) => void;
   setActiveImage: (next: LoadedImage | null, batch?: File[]) => void;
   setImageBatchFiles: (files: File[]) => void;
   setPdfFiles: (files: File[] | ((prev: File[]) => File[])) => void;
@@ -31,6 +34,7 @@ export function StudioSessionProvider({ children }: { children: ReactNode }) {
   const [pdfFiles, setPdfFiles] = useState<File[]>([]);
   const [docFile, setDocFile] = useState<File | null>(null);
   const currentUrlRef = useRef<string | null>(null);
+  const exportTriggerRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
     currentUrlRef.current = image?.objectUrl ?? null;
@@ -42,6 +46,10 @@ export function StudioSessionProvider({ children }: { children: ReactNode }) {
         URL.revokeObjectURL(currentUrlRef.current);
       }
     };
+  }, []);
+
+  const registerExport = useCallback((fn: (() => void) | null) => {
+    exportTriggerRef.current = fn;
   }, []);
 
   const setActiveImage = useCallback(
@@ -80,6 +88,8 @@ export function StudioSessionProvider({ children }: { children: ReactNode }) {
         imageBatchFiles,
         pdfFiles,
         docFile,
+        exportTriggerRef,
+        registerExport,
         setActiveImage,
         setImageBatchFiles,
         setPdfFiles,

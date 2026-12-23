@@ -73,4 +73,24 @@ describe("applyPixelEnhancements", () => {
     expect(out[1]).toBe(255);
     expect(out[2]).toBe(255);
   });
+
+  it("applies luminance-only Gaussian sharpening with zero chroma shift on gray edges", () => {
+    // 3×3 neutral gray image with bright center pixel
+    const src = new Uint8ClampedArray(9 * 4);
+    for (let i = 0; i < 9; i++) {
+      const v = i === 4 ? 180 : 100;
+      src[i * 4] = v;
+      src[i * 4 + 1] = v;
+      src[i * 4 + 2] = v;
+      src[i * 4 + 3] = 255;
+    }
+    const out = applyPixelEnhancements(src, 3, 3, {
+      ...DEFAULT_ENHANCE_SETTINGS,
+      sharpness: 60,
+    });
+    const center = 4 * 4;
+    expect(out[center]).toBeGreaterThan(180);
+    expect(out[center]).toBe(out[center + 1]);
+    expect(out[center + 1]).toBe(out[center + 2]);
+  });
 });

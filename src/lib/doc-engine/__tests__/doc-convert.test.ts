@@ -6,6 +6,7 @@ import {
   markdownToHtml,
   objectsToCsv,
   parseCsvToObjects,
+  parseInlineMarkdownRuns,
 } from "@/lib/doc-engine/doc-convert";
 import {
   TOOL_ROUTES,
@@ -53,8 +54,21 @@ describe("Markdown ↔ HTML & DOCX round-trip", () => {
     expect(html).toContain("&lt;script&gt;");
   });
 
+  it("parses inline bold, italic, and code runs for rich DOCX output", () => {
+    const runs = parseInlineMarkdownRuns("Hello **bold**, *italic*, and `code`.");
+    expect(runs).toEqual([
+      { text: "Hello " },
+      { text: "bold", bold: true },
+      { text: ", " },
+      { text: "italic", italics: true },
+      { text: ", and " },
+      { text: "code", code: true },
+      { text: "." },
+    ]);
+  });
+
   it("generates a real .docx file and reads it back with mammoth", async () => {
-    const md = "# Báo cáo Quý 4\n\nNội dung tiếng Việt đầy đủ dấu.\n\n- Mục 1\n- Mục 2";
+    const md = "# Báo cáo Quý 4\n\nNội dung **tiếng Việt** đầy đủ *dấu*.\n\n- Mục 1\n- Mục 2";
     const bytes = await buildDocxFromMarkdown(md, "Bao cao");
     expect(bytes.byteLength).toBeGreaterThan(500);
 
@@ -62,7 +76,9 @@ describe("Markdown ↔ HTML & DOCX round-trip", () => {
       bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer
     );
     expect(parsed.text).toContain("Báo cáo Quý 4");
-    expect(parsed.text).toContain("Nội dung tiếng Việt đầy đủ dấu.");
+    expect(parsed.text).toContain("tiếng Việt");
+    expect(parsed.html).toContain("<strong>tiếng Việt</strong>");
+    expect(parsed.html).toContain("<em>dấu</em>");
   });
 });
 

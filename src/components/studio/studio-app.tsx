@@ -1,32 +1,14 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useCallback, useEffect, useRef, useState, type ChangeEvent } from "react";
 import { useRouter } from "next/navigation";
-import { AlertCircle, CheckCircle2, Info } from "lucide-react";
+import { AlertCircle, CheckCircle2, Info, Loader2 } from "lucide-react";
 import { useLocale } from "@/components/providers/locale-provider";
 import { useStudioSession } from "@/components/providers/studio-session-provider";
 import { DropzoneStage } from "@/components/studio/dropzone-stage";
 import { StudioHeader } from "@/components/studio/studio-header";
-import { CompressWorkspace } from "@/components/tools/compress/compress-workspace";
-import { DocConvertWorkspace } from "@/components/tools/docs/doc-convert-workspace";
-import { EnhanceWorkspace } from "@/components/tools/enhance/enhance-workspace";
-import { ExtrasWorkspace } from "@/components/tools/extras/extras-workspace";
-import { PdfImageWorkspace } from "@/components/tools/pdf/pdf-image-workspace";
-import { PdfMergeWorkspace } from "@/components/tools/pdf/pdf-merge-workspace";
-import { PdfOrganizeWorkspace } from "@/components/tools/pdf/pdf-organize-workspace";
-import { PdfWatermarkWorkspace } from "@/components/tools/pdf/pdf-watermark-workspace";
-import { RemoveBgWorkspace } from "@/components/tools/remove-bg/remove-bg-workspace";
-import { TransformWorkspace } from "@/components/tools/transform/transform-workspace";
-import {
-  generateSampleDocFile,
-  type DocSampleKind,
-} from "@/lib/doc-engine/sample-docs";
-import {
-  generateSampleFile,
-  type SampleKind,
-} from "@/lib/image-engine/sample-images";
 import { createLoadedImageFromFile } from "@/lib/image-engine/transform";
-import type { WorkspaceExportHandle } from "@/lib/image-engine/types";
 import {
   detectTargetToolForFiles,
   getRouteForTool,
@@ -37,6 +19,89 @@ import {
   type SuiteId,
 } from "@/lib/tool-routes";
 import { cn } from "@/lib/utils/cn";
+
+function WorkspaceLoading() {
+  return (
+    <main className="studio-dot-grid flex flex-1 items-center justify-center p-8">
+      <div className="flex items-center gap-2.5 rounded-full border border-zinc-200 bg-white/90 px-4 py-2 text-xs font-medium text-zinc-600 shadow-sm dark:border-zinc-800 dark:bg-zinc-900/90 dark:text-zinc-300">
+        <Loader2 className="h-4 w-4 animate-spin text-orange-500" />
+        <span>Loading workspace…</span>
+      </div>
+    </main>
+  );
+}
+
+// Lazy-load every heavy workspace so initial page JS stays lean & fast
+const TransformWorkspace = dynamic(
+  () =>
+    import("@/components/tools/transform/transform-workspace").then(
+      (m) => m.TransformWorkspace
+    ),
+  { ssr: false, loading: WorkspaceLoading }
+);
+const CompressWorkspace = dynamic(
+  () =>
+    import("@/components/tools/compress/compress-workspace").then(
+      (m) => m.CompressWorkspace
+    ),
+  { ssr: false, loading: WorkspaceLoading }
+);
+const RemoveBgWorkspace = dynamic(
+  () =>
+    import("@/components/tools/remove-bg/remove-bg-workspace").then(
+      (m) => m.RemoveBgWorkspace
+    ),
+  { ssr: false, loading: WorkspaceLoading }
+);
+const EnhanceWorkspace = dynamic(
+  () =>
+    import("@/components/tools/enhance/enhance-workspace").then(
+      (m) => m.EnhanceWorkspace
+    ),
+  { ssr: false, loading: WorkspaceLoading }
+);
+const ExtrasWorkspace = dynamic(
+  () =>
+    import("@/components/tools/extras/extras-workspace").then(
+      (m) => m.ExtrasWorkspace
+    ),
+  { ssr: false, loading: WorkspaceLoading }
+);
+const PdfMergeWorkspace = dynamic(
+  () =>
+    import("@/components/tools/pdf/pdf-merge-workspace").then(
+      (m) => m.PdfMergeWorkspace
+    ),
+  { ssr: false, loading: WorkspaceLoading }
+);
+const PdfOrganizeWorkspace = dynamic(
+  () =>
+    import("@/components/tools/pdf/pdf-organize-workspace").then(
+      (m) => m.PdfOrganizeWorkspace
+    ),
+  { ssr: false, loading: WorkspaceLoading }
+);
+const PdfImageWorkspace = dynamic(
+  () =>
+    import("@/components/tools/pdf/pdf-image-workspace").then(
+      (m) => m.PdfImageWorkspace
+    ),
+  { ssr: false, loading: WorkspaceLoading }
+);
+const PdfWatermarkWorkspace = dynamic(
+  () =>
+    import("@/components/tools/pdf/pdf-watermark-workspace").then(
+      (m) => m.PdfWatermarkWorkspace
+    ),
+  { ssr: false, loading: WorkspaceLoading }
+);
+const DocConvertWorkspace = dynamic(
+  () =>
+    import("@/components/tools/docs/doc-convert-workspace").then(
+      (m) => m.DocConvertWorkspace
+    ),
+  { ssr: false, loading: WorkspaceLoading }
+);
 
 export type ToastTone = "default" | "success" | "error";
 
@@ -62,6 +127,7 @@ export function StudioApp({
     imageBatchFiles,
     pdfFiles,
     docFile,
+    exportTriggerRef,
     setActiveImage,
     setImageBatchFiles,
     setPdfFiles,
@@ -76,7 +142,6 @@ export function StudioApp({
   const [toast, setToast] = useState<ToastState | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const workspaceRef = useRef<WorkspaceExportHandle>(null);
   const toastTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
@@ -142,7 +207,6 @@ export function StudioApp({
           return;
         }
 
-        // Images
         const validImages = files.filter(isImageFile);
         if (validImages.length === 0) {
           setErrorMessage(t.dropzone.unsupportedFile);
@@ -187,7 +251,8 @@ export function StudioApp({
   );
 
   const handleSelectImageSample = useCallback(
-    async (kind: SampleKind) => {
+    async (kind: "landscape" | "portrait") => {
+      const { generateSampleFile } = await import("@/lib/image-engine/sample-images");
       const sampleFile = await generateSampleFile(kind);
       await handleSmartFiles([sampleFile]);
     },
@@ -195,7 +260,8 @@ export function StudioApp({
   );
 
   const handleSelectDocSample = useCallback(
-    async (kind: DocSampleKind) => {
+    async (kind: "pdf" | "docx" | "csv") => {
+      const { generateSampleDocFile } = await import("@/lib/doc-engine/sample-docs");
       const sampleFile = await generateSampleDocFile(kind);
       const preferred: AnyToolId | undefined =
         kind === "pdf"
@@ -220,7 +286,6 @@ export function StudioApp({
     router.replace("/", { scroll: false });
   }, [clearAll, router]);
 
-  // Global clipboard paste support for images
   useEffect(() => {
     const onPaste = (e: ClipboardEvent) => {
       const items = e.clipboardData?.items;
@@ -257,6 +322,18 @@ export function StudioApp({
     }
   })();
 
+  const handleTriggerHeaderExport = () => {
+    if (exportTriggerRef.current) {
+      exportTriggerRef.current();
+    } else {
+      // Fallback: click the primary export button inside the active workspace
+      const btn = document.querySelector<HTMLButtonElement>(
+        'main aside button:not(:disabled)[class*="bg-zinc-900"], main aside button:not(:disabled)[class*="bg-emerald-600"]'
+      );
+      btn?.click();
+    }
+  };
+
   const renderWorkspace = () => {
     if (!hasFileForCurrentTool) {
       return (
@@ -277,7 +354,6 @@ export function StudioApp({
       case "compress":
         return image ? (
           <CompressWorkspace
-            ref={workspaceRef}
             image={image}
             initialBatchFiles={imageBatchFiles}
             onUseInStudio={(blob, name) => handleUseInImageStudio(blob, name, "transform")}
@@ -288,7 +364,6 @@ export function StudioApp({
       case "remove-bg":
         return image ? (
           <RemoveBgWorkspace
-            ref={workspaceRef}
             image={image}
             onUseInStudio={(blob, name) => handleUseInImageStudio(blob, name, "transform")}
             onExportingChange={setIsExporting}
@@ -298,7 +373,6 @@ export function StudioApp({
       case "enhance":
         return image ? (
           <EnhanceWorkspace
-            ref={workspaceRef}
             image={image}
             onUseInStudio={(blob, name) => handleUseInImageStudio(blob, name, "transform")}
             onExportingChange={setIsExporting}
@@ -308,7 +382,6 @@ export function StudioApp({
       case "extras":
         return image ? (
           <ExtrasWorkspace
-            ref={workspaceRef}
             image={image}
             onUseInStudio={(blob, name) => handleUseInImageStudio(blob, name, "transform")}
             onExportingChange={setIsExporting}
@@ -318,7 +391,6 @@ export function StudioApp({
       case "pdf-merge":
         return (
           <PdfMergeWorkspace
-            ref={workspaceRef}
             files={pdfFiles}
             onFilesChange={setPdfFiles}
             onOpenInOrganize={(mergedFile) => {
@@ -332,7 +404,6 @@ export function StudioApp({
       case "pdf-organize":
         return pdfFiles[0] ? (
           <PdfOrganizeWorkspace
-            ref={workspaceRef}
             file={pdfFiles[0]}
             onExportingChange={setIsExporting}
             onNotify={showToast}
@@ -341,7 +412,6 @@ export function StudioApp({
       case "pdf-image":
         return (
           <PdfImageWorkspace
-            ref={workspaceRef}
             pdfFile={pdfFiles[0] ?? null}
             imageFiles={imageBatchFiles}
             onEditBlobInImageStudio={(blob, name) =>
@@ -354,7 +424,6 @@ export function StudioApp({
       case "pdf-watermark":
         return pdfFiles[0] ? (
           <PdfWatermarkWorkspace
-            ref={workspaceRef}
             file={pdfFiles[0]}
             onExportingChange={setIsExporting}
             onNotify={showToast}
@@ -364,7 +433,6 @@ export function StudioApp({
         const targetFile = docFile ?? pdfFiles[0];
         return targetFile ? (
           <DocConvertWorkspace
-            ref={workspaceRef}
             file={targetFile}
             onExportingChange={setIsExporting}
             onNotify={showToast}
@@ -375,7 +443,6 @@ export function StudioApp({
       default:
         return image ? (
           <TransformWorkspace
-            ref={workspaceRef}
             image={image}
             onUseInStudio={(blob, name) => handleUseInImageStudio(blob, name, "transform")}
             onExportingChange={setIsExporting}
@@ -408,7 +475,7 @@ export function StudioApp({
         hasActiveFile={hasFileForCurrentTool}
         onGoHome={handleGoHome}
         onPickNewFile={openFilePicker}
-        onTriggerExport={() => workspaceRef.current?.triggerExport()}
+        onTriggerExport={handleTriggerHeaderExport}
         isExporting={isExporting}
       />
 

@@ -156,6 +156,87 @@ describe("extractImageMetadata", () => {
     expect(report.hasGps).toBe(false);
     expect(report.hasSensitiveMetadata).toBe(false);
   });
+
+  it("extracts XMP metadata from WebP RIFF XMP chunk", () => {
+    const enc = new TextEncoder();
+    const xmp = enc.encode(
+      '<x:xmpmeta><rdf:RDF><rdf:Description xmp:CreatorTool="Lightroom Classic" exif:GPSLatitude="10,30.0N"/></rdf:RDF></x:xmpmeta>'
+    );
+    const pad = xmp.length % 2;
+    const total = 12 + 8 + xmp.length + pad;
+    const buf = new Uint8Array(total);
+    const view = new DataView(buf.buffer);
+    buf.set(enc.encode("RIFF"), 0);
+    view.setUint32(4, total - 8, true);
+    buf.set(enc.encode("WEBP"), 8);
+    buf.set(enc.encode("XMP "), 12);
+    view.setUint32(16, xmp.length, true);
+    buf.set(xmp, 20);
+
+    const report = extractImageMetadata(buf.buffer, {
+      name: "photo.webp",
+      type: "image/webp",
+      size: buf.byteLength,
+      width: 1200,
+      height: 800,
+    });
+    expect(report.hasSensitiveMetadata).toBe(true);
+    expect(report.hasGps).toBe(true);
+    expect(report.entries.find((e) => e.label === "XMP Creator Tool")?.value).toBe(
+      "Lightroom Classic"
+    );
+  });
+
+  it("extracts uncompressed PNG iTXt and JPEG COM metadata", () => {
+    const enc = new TextEncoder();
+    // PNG iTXt
+    const itxtPayload = enc.encode("Description\0\0\0\0\0Internal draft note");
+    const png = new Uint8Array(8 + 12 + itxtPayload.length + 12);
+    const pv = new DataView(png.buffer);
+    png.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a], 0);
+    pv.setUint32(8, itxtPayload.length, false);
+    png.set(enc.encode("iTXt"), 12);
+    png.set(itxtPayload, 16);
+    const iendOff = 20 + itxtPayload.length;
+    pv.setUint32(iendOff, 0, false);
+    png.set(enc.encode("IEND"), iendOff + 4);
+
+    const pngReport = extractImageMetadata(png.buffer, {
+      name: "draft.png",
+      type: "image/png",
+      size: png.byteLength,
+      width: 800,
+      height: 600,
+    });
+    expect(pngReport.entries.find((e) => e.label === "Description")?.value).toBe(
+      "Internal draft note"
+    );
+
+    // JPEG COM (0xFFFE)
+    const comment = enc.encode("Exported by Studio");
+    const jpg = new Uint8Array(2 + 4 + comment.length + 2);
+    const jv = new DataView(jpg.buffer);
+    jpg[0] = 0xff;
+    jpg[1] = 0xd8;
+    jpg[2] = 0xff;
+    jpg[3] = 0xfe;
+    jv.setUint16(4, comment.length + 2, false);
+    jpg.set(comment, 6);
+    jpg[jpg.length - 2] = 0xff;
+    jpg[jpg.length - 1] = 0xd9;
+
+    const jpgReport = extractImageMetadata(jpg.buffer, {
+      name: "shot.jpg",
+      type: "image/jpeg",
+      size: jpg.byteLength,
+      width: 800,
+      height: 600,
+    });
+    expect(jpgReport.hasSensitiveMetadata).toBe(true);
+    expect(jpgReport.entries.find((e) => e.label === "JPEG Comment")?.value).toBe(
+      "Exported by Studio"
+    );
+  });
 });
 
 describe("watermark anchor & mockup layout", () => {
