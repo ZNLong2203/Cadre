@@ -78,6 +78,15 @@ export interface Dictionary {
     enhance: { title: string; desc: string };
     extras: { title: string; desc: string };
   };
+  faq: {
+    title: string;
+    items: Array<{ question: string; answer: string }>;
+  };
+  footer: {
+    openSourceNote: string;
+    githubLink: string;
+    mitLicense: string;
+  };
   transform: {
     original: string;
     output: string;
@@ -458,6 +467,36 @@ export const dictionaries: Record<Locale, Dictionary> = {
         desc: "Text/logo watermarks, inspect & strip EXIF/GPS, rounded mockup frames.",
       },
     },
+    faq: {
+      title: "Frequently Asked Questions",
+      items: [
+        {
+          question: "Are my images ever uploaded to a server?",
+          answer:
+            "No. Every tool in Cadre runs 100% client-side inside your browser using HTML5 Canvas, WebAssembly, and ONNX. Your photos never leave your device.",
+        },
+        {
+          question: "Which image formats are supported?",
+          answer:
+            "Import PNG, JPEG, WebP, AVIF, GIF, and SVG files. Export cleanly as WebP, JPEG, PNG, or AVIF (when supported by your browser) with live size estimates.",
+        },
+        {
+          question: "How does background removal work without an API key?",
+          answer:
+            "Choose AI Auto mode to run local ONNX/WASM segmentation directly in your browser, or switch to Smart Color Key for instant offline removal with eyedropper, feathering, and a manual refine brush.",
+        },
+        {
+          question: "Can I compress multiple images at once?",
+          answer:
+            "Yes. Drop multiple images in the Compress tab to shrink them by quality or exact target KB, compare Before/After results, and download everything as a single ZIP archive.",
+        },
+      ],
+    },
+    footer: {
+      openSourceNote: "Free & open-source browser image studio.",
+      githubLink: "View on GitHub",
+      mitLicense: "MIT License",
+    },
     transform: {
       original: "Original",
       output: "Output",
@@ -835,6 +874,36 @@ export const dictionaries: Record<Locale, Dictionary> = {
         title: "Watermark, EXIF & Mockup",
         desc: "Đóng dấu bản quyền, kiểm tra & xoá metadata/GPS, khung mockup bo góc.",
       },
+    },
+    faq: {
+      title: "Câu hỏi thường gặp",
+      items: [
+        {
+          question: "Ảnh của tôi có bị gửi lên máy chủ không?",
+          answer:
+            "Không. Mọi công cụ của Cadre đều chạy 100% trực tiếp trên trình duyệt bằng HTML5 Canvas, WebAssembly và ONNX. Ảnh không bao giờ rời khỏi thiết bị của bạn.",
+        },
+        {
+          question: "Cadre hỗ trợ những định dạng ảnh nào?",
+          answer:
+            "Nhập ảnh PNG, JPEG, WebP, AVIF, GIF và SVG. Xuất nhanh sang WebP, JPEG, PNG hoặc AVIF (nếu trình duyệt hỗ trợ) kèm ước tính dung lượng trực tiếp.",
+        },
+        {
+          question: "Xoá phông nền hoạt động thế nào mà không cần API key?",
+          answer:
+            "Bạn có thể chạy mô hình AI ONNX/WASM cục bộ ngay trong trình duyệt, hoặc dùng chế độ Tách màu nhanh offline kèm ống hút màu, làm mềm viền và cọ tinh chỉnh thủ công.",
+        },
+        {
+          question: "Có thể nén nhiều ảnh cùng lúc không?",
+          answer:
+            "Có. Thả nhiều ảnh vào tab Nén ảnh để giảm theo % chất lượng hoặc mức KB mục tiêu, so sánh Trước/Sau và tải về tất cả trong một tệp ZIP.",
+        },
+      ],
+    },
+    footer: {
+      openSourceNote: "Studio xử lý ảnh mã nguồn mở miễn phí trên trình duyệt.",
+      githubLink: "Xem trên GitHub",
+      mitLicense: "Giấy phép MIT",
     },
     transform: {
       original: "Gốc",

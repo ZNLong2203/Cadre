@@ -15,6 +15,7 @@ import {
 import { useLocale } from "@/components/providers/locale-provider";
 import type { SampleKind } from "@/lib/image-engine/sample-images";
 import type { ToolId } from "@/lib/image-engine/types";
+import { GITHUB_URL } from "@/lib/site-config";
 import { cn } from "@/lib/utils/cn";
 
 interface DropzoneStageProps {
@@ -321,6 +322,45 @@ export function DropzoneStage({
             })}
           </div>
         </section>
+
+        {/* Compact crawlable FAQ for search & first-time clarity */}
+        <section className="mt-14 w-full border-t border-zinc-200/80 pt-10 dark:border-zinc-800/80">
+          <h2 className="mb-5 text-center text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+            {t.faq.title}
+          </h2>
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+            {t.faq.items.map((item) => (
+              <div
+                key={item.question}
+                className="rounded-xl border border-zinc-200/80 bg-white/75 p-4 dark:border-zinc-800/80 dark:bg-zinc-900/60"
+              >
+                <h3 className="text-[13px] font-semibold text-zinc-900 dark:text-zinc-100">
+                  {item.question}
+                </h3>
+                <p className="mt-1.5 text-xs leading-relaxed text-zinc-600 dark:text-zinc-400">
+                  {item.answer}
+                </p>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* Minimal open-source footer */}
+        <footer className="mt-10 flex w-full flex-wrap items-center justify-between gap-2 border-t border-zinc-200/70 pt-5 text-xs text-zinc-500 dark:border-zinc-800/70 dark:text-zinc-400">
+          <span>{t.footer.openSourceNote}</span>
+          <div className="flex items-center gap-4">
+            <a
+              href={GITHUB_URL}
+              target="_blank"
+              rel="noreferrer"
+              className="font-medium text-zinc-700 transition-colors hover:text-orange-600 dark:text-zinc-300 dark:hover:text-orange-400"
+            >
+              {t.footer.githubLink}
+            </a>
+            <span className="text-zinc-300 dark:text-zinc-700">·</span>
+            <span>{t.footer.mitLicense}</span>
+          </div>
+        </footer>
       </div>
     </main>
   );
