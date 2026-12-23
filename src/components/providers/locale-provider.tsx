@@ -28,9 +28,9 @@ export function LocaleProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     try {
       const saved = window.localStorage.getItem(STORAGE_KEY);
-      if (saved === "vi" || saved === "en") {
+      if (saved === "vi" || saved === "en" || saved === "zh") {
         setLocaleState(saved);
-        document.documentElement.lang = saved;
+        document.documentElement.lang = saved === "zh" ? "zh-CN" : saved;
       }
     } catch {
       // Ignore storage access errors in private contexts
@@ -39,7 +39,7 @@ export function LocaleProvider({ children }: { children: ReactNode }) {
 
   const setLocale = useCallback((next: Locale) => {
     setLocaleState(next);
-    document.documentElement.lang = next;
+    document.documentElement.lang = next === "zh" ? "zh-CN" : next;
     try {
       window.localStorage.setItem(STORAGE_KEY, next);
     } catch {
@@ -48,7 +48,7 @@ export function LocaleProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const toggleLocale = useCallback(() => {
-    setLocale(locale === "vi" ? "en" : "vi");
+    setLocale(locale === "en" ? "vi" : locale === "vi" ? "zh" : "en");
   }, [locale, setLocale]);
 
   const value = useMemo<LocaleContextValue>(

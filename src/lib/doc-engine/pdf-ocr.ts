@@ -15,14 +15,15 @@ export interface OcrProgress {
  */
 export async function runOfflinePdfOcr(
   file: File,
-  onProgress?: (info: OcrProgress) => void
+  onProgress?: (info: OcrProgress) => void,
+  lang = "eng+vie"
 ): Promise<string> {
   const { createWorker } = await import("tesseract.js");
   const pages = await renderAllPdfPagesToBlobs(file, 2, "image/png");
   if (pages.length === 0) return "";
 
   let activePage = 1;
-  const worker = await createWorker("eng+vie", 1, {
+  const worker = await createWorker(lang, 1, {
     logger: (m) => {
       onProgress?.({
         page: activePage,
@@ -60,10 +61,11 @@ export async function runOfflinePdfOcr(
  */
 export async function runOfflineImageOcr(
   file: File,
-  onProgress?: (info: OcrProgress) => void
+  onProgress?: (info: OcrProgress) => void,
+  lang = "eng+vie"
 ): Promise<string> {
   const { createWorker } = await import("tesseract.js");
-  const worker = await createWorker("eng+vie", 1, {
+  const worker = await createWorker(lang, 1, {
     logger: (m) => {
       onProgress?.({
         page: 1,

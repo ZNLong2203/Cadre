@@ -107,6 +107,7 @@ Switch cleanly between **Images** and **PDF & Docs** from the header, or simply 
 - **Lossless-first pipelines**: Vector `pdf-lib` page editing, progressive 2× image downscaling, luminance-only unsharp mask sharpening (no color halos), and lossless PNG handoffs across tools.
 - **Comprehensive metadata scanning**: Synchronous zero-dependency scanner inspects JPEG (`EXIF`, `XMP`, `COM`), PNG (`eXIf`, `tEXt`, `iTXt`), and WebP (`EXIF`, `XMP `).
 - **Abort-safe single-load PDF rendering**: Batch ZIP exports parse PDFs once with live progress counters.
+- **Multilingual UI (`EN` / `VI` / `中文`)**: Instant switcher between English, Vietnamese, and Simplified Chinese (including `chi_sim+eng` and `eng+vie` offline OCR).
 
 See [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md) for full engineering details.
 

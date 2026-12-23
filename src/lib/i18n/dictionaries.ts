@@ -1,4 +1,12 @@
-export type Locale = "en" | "vi";
+import { zhDictionary } from "@/lib/i18n/zh";
+
+export type Locale = "en" | "vi" | "zh";
+
+export const SUPPORTED_LOCALES: Array<{ code: Locale; short: string; label: string }> = [
+  { code: "en", short: "EN", label: "English" },
+  { code: "vi", short: "VI", label: "Tiếng Việt" },
+  { code: "zh", short: "中文", label: "简体中文" },
+];
 
 export interface Dictionary {
   brand: {
@@ -501,7 +509,7 @@ export const dictionaries: Record<Locale, Dictionary> = {
       replaceFile: "New File",
       exportBtn: "Export",
       toggleTheme: "Toggle Light / Dark theme",
-      switchLang: "Switch English / Vietnamese",
+      switchLang: "Switch language",
     },
     dropzone: {
       badge: "Open Source · Zero Accounts · No Watermarks",
@@ -1027,7 +1035,7 @@ export const dictionaries: Record<Locale, Dictionary> = {
       replaceFile: "Đổi tệp",
       exportBtn: "Xuất tệp",
       toggleTheme: "Đổi giao diện Sáng / Tối",
-      switchLang: "Chuyển ngôn ngữ Anh / Việt",
+      switchLang: "Chuyển ngôn ngữ",
     },
     dropzone: {
       badge: "Mã nguồn mở · Không watermark · Miễn phí",
@@ -1495,4 +1503,5 @@ export const dictionaries: Record<Locale, Dictionary> = {
       },
     },
   },
+  zh: zhDictionary,
 };

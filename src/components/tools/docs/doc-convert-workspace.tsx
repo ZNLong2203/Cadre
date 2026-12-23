@@ -106,7 +106,7 @@ export const DocConvertWorkspace = forwardRef<
   WorkspaceExportHandle,
   DocConvertWorkspaceProps
 >(function DocConvertWorkspace({ file, onExportingChange, onNotify }, ref) {
-  const { t } = useLocale();
+  const { locale, t } = useLocale();
   const { registerExport } = useStudioSession();
   const isImageSource = isImageFile(file);
   const sourceFormat: DocFormat = isImageSource ? "txt" : detectFormat(file);
@@ -402,9 +402,10 @@ export const DocConvertWorkspace = forwardRef<
     setOcrRunning(true);
     setOcrProgress({ page: 1, totalPages: Math.max(1, pdfThumbs.length), status: "loading", pageProgress: 0 });
     try {
+      const ocrLang = locale === "zh" ? "chi_sim+eng" : "eng+vie";
       const text = isImageSource
-        ? await runOfflineImageOcr(file, setOcrProgress)
-        : await runOfflinePdfOcr(file, setOcrProgress);
+        ? await runOfflineImageOcr(file, setOcrProgress, ocrLang)
+        : await runOfflinePdfOcr(file, setOcrProgress, ocrLang);
       if (text) {
         setSourceText(text);
         setSourceEdited(true);

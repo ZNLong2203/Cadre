@@ -59,12 +59,19 @@ describe("StudioHeader", () => {
     fireEvent.click(screen.getAllByRole("tab", { name: /PDF & Docs/i })[0]);
     expect(onSelectSuite).toHaveBeenCalledWith("docs");
 
-    // Toggle language EN -> VI
-    fireEvent.click(screen.getByRole("button", { name: /Switch English \/ Vietnamese/i }));
+    // Open language menu and switch EN -> VI -> ZH -> EN
+    fireEvent.click(screen.getByRole("button", { name: /Switch language/i }));
+    fireEvent.click(screen.getByRole("menuitemradio", { name: /Tiếng Việt/i }));
     expect(screen.getAllByText("Biến đổi").length).toBeGreaterThan(0);
 
-    // Toggle back to EN so state stays clean
-    fireEvent.click(screen.getByRole("button", { name: /Chuyển ngôn ngữ Anh \/ Việt/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Chuyển ngôn ngữ/i }));
+    fireEvent.click(screen.getByRole("menuitemradio", { name: /简体中文/i }));
+    expect(screen.getAllByText("变换").length).toBeGreaterThan(0);
+
+    // Switch back to EN so state stays clean
+    fireEvent.click(screen.getByRole("button", { name: /切换语言/i }));
+    fireEvent.click(screen.getByRole("menuitemradio", { name: /English/i }));
+    expect(screen.getAllByText("Transform").length).toBeGreaterThan(0);
 
     rerender(
       <ThemeProvider>

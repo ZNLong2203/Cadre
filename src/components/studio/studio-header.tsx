@@ -1,10 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTheme } from "next-themes";
 import {
   ArrowLeft,
   ArrowRightLeft,
+  Check,
+  ChevronDown,
   Crop,
   Download,
   Eraser,
@@ -24,6 +26,7 @@ import {
 } from "lucide-react";
 import { useLocale } from "@/components/providers/locale-provider";
 import { BrandLogo } from "@/components/studio/brand-logo";
+import { SUPPORTED_LOCALES } from "@/lib/i18n/dictionaries";
 import type { AnyToolId, DocToolId, ImageToolId, SuiteId } from "@/lib/tool-routes";
 import { cn } from "@/lib/utils/cn";
 
@@ -74,13 +77,36 @@ export function StudioHeader({
   onTriggerExport,
   isExporting = false,
 }: StudioHeaderProps) {
-  const { locale, toggleLocale, t } = useLocale();
+  const { locale, setLocale, t } = useLocale();
   const { resolvedTheme, setTheme } = useTheme();
   const [mounted, setMounted] = useState(false);
+  const [langOpen, setLangOpen] = useState(false);
+  const langMenuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     setMounted(true);
   }, []);
+
+  useEffect(() => {
+    if (!langOpen) return;
+    const onMouseDown = (e: MouseEvent) => {
+      if (langMenuRef.current && !langMenuRef.current.contains(e.target as Node)) {
+        setLangOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setLangOpen(false);
+    };
+    document.addEventListener("mousedown", onMouseDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onMouseDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [langOpen]);
+
+  const activeLocaleMeta =
+    SUPPORTED_LOCALES.find((item) => item.code === locale) ?? SUPPORTED_LOCALES[0];
 
   const isDark = mounted ? resolvedTheme === "dark" : true;
   const navItems = activeSuite === "images" ? IMAGE_NAV_ITEMS : DOC_NAV_ITEMS;
@@ -213,16 +239,54 @@ export function StudioHeader({
             </button>
           )}
 
-          <button
-            type="button"
-            onClick={toggleLocale}
-            title={t.nav.switchLang}
-            aria-label={t.nav.switchLang}
-            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-2.5 text-[13px] font-semibold whitespace-nowrap text-zinc-700 transition-colors hover:bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
-          >
-            <Languages className="h-4 w-4 shrink-0 text-zinc-500 dark:text-zinc-400" />
-            <span>{locale.toUpperCase()}</span>
-          </button>
+          <div ref={langMenuRef} className="relative">
+            <button
+              type="button"
+              onClick={() => setLangOpen((prev) => !prev)}
+              title={t.nav.switchLang}
+              aria-label={t.nav.switchLang}
+              aria-haspopup="menu"
+              aria-expanded={langOpen}
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-2.5 text-[13px] font-semibold whitespace-nowrap text-zinc-700 transition-colors hover:bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
+            >
+              <Languages className="h-4 w-4 shrink-0 text-zinc-500 dark:text-zinc-400" />
+              <span>{activeLocaleMeta.short}</span>
+              <ChevronDown className="h-3.5 w-3.5 shrink-0 text-zinc-400" />
+            </button>
+
+            {langOpen && (
+              <div
+                role="menu"
+                aria-label={t.nav.switchLang}
+                className="absolute right-0 mt-1.5 w-36 overflow-hidden rounded-xl border border-zinc-200 bg-white p-1 shadow-xl shadow-black/10 dark:border-zinc-800 dark:bg-zinc-900 dark:shadow-black/40"
+              >
+                {SUPPORTED_LOCALES.map((item) => {
+                  const selected = locale === item.code;
+                  return (
+                    <button
+                      key={item.code}
+                      type="button"
+                      role="menuitemradio"
+                      aria-checked={selected}
+                      onClick={() => {
+                        setLocale(item.code);
+                        setLangOpen(false);
+                      }}
+                      className={cn(
+                        "flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-xs font-medium transition-colors",
+                        selected
+                          ? "bg-orange-500/10 text-orange-700 dark:bg-orange-500/15 dark:text-orange-300"
+                          : "text-zinc-700 hover:bg-zinc-100 dark:text-zinc-200 dark:hover:bg-zinc-800"
+                      )}
+                    >
+                      <span>{item.label}</span>
+                      {selected && <Check className="h-3.5 w-3.5 shrink-0 text-orange-500" />}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
 
           <button
             type="button"
