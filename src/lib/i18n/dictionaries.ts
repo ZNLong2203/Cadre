@@ -43,6 +43,7 @@ export interface Dictionary {
     enhance: string;
     extras: string;
     ready: string;
+    home: string;
     backHome: string;
     replaceImage: string;
     exportBtn: string;
@@ -369,6 +370,7 @@ export const dictionaries: Record<Locale, Dictionary> = {
       enhance: "Enhance",
       extras: "Extras",
       ready: "Live",
+      home: "Home",
       backHome: "Back to home",
       replaceImage: "New Image",
       exportBtn: "Export",
@@ -746,6 +748,7 @@ export const dictionaries: Record<Locale, Dictionary> = {
       enhance: "Nâng chất lượng",
       extras: "Tiện ích",
       ready: "Sẵn sàng",
+      home: "Trang chủ",
       backHome: "Về trang chủ",
       replaceImage: "Đổi ảnh",
       exportBtn: "Xuất ảnh",

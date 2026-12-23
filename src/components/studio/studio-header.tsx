@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useTheme } from "next-themes";
 import {
+  ArrowLeft,
   Crop,
   Download,
   Eraser,
@@ -63,8 +64,8 @@ export function StudioHeader({
   return (
     <header className="sticky top-0 z-40 shrink-0 border-b border-zinc-200/85 bg-white/90 backdrop-blur-md dark:border-zinc-800/85 dark:bg-zinc-950/90">
       <div className="mx-auto flex h-16 w-full items-center justify-between gap-2 px-4 lg:grid lg:grid-cols-[1fr_auto_1fr] lg:items-center lg:gap-4 lg:px-6">
-        {/* Column 1: Brand */}
-        <div className="flex items-center justify-self-start">
+        {/* Column 1: Brand + explicit Home button while editing */}
+        <div className="flex items-center justify-self-start gap-2">
           <button
             type="button"
             onClick={onGoHome}
@@ -76,6 +77,21 @@ export function StudioHeader({
               {t.brand.name}
             </span>
           </button>
+
+          {hasImage && (
+            <>
+              <span className="h-5 w-px bg-zinc-200 dark:bg-zinc-800" aria-hidden="true" />
+              <button
+                type="button"
+                onClick={onGoHome}
+                title={t.nav.backHome}
+                className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-zinc-200/90 bg-zinc-50 px-2.5 text-xs font-medium whitespace-nowrap text-zinc-700 transition-colors hover:border-zinc-300 hover:bg-zinc-100 hover:text-zinc-950 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:border-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-50"
+              >
+                <ArrowLeft className="h-3.5 w-3.5 shrink-0" />
+                <span>{t.nav.home}</span>
+              </button>
+            </>
+          )}
         </div>
 
         {/* Column 2: Dead-centered 5-Tool Suite Switcher */}
