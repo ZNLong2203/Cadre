@@ -2,96 +2,106 @@
 
 import { useState, type DragEvent } from "react";
 import {
+  ArrowRightLeft,
   CheckCircle2,
   Crop,
   Eraser,
-  ImagePlus,
+  FileImage,
+  FilePlus2,
+  FileStack,
+  Layers,
   Loader2,
   Minimize2,
   Sparkles,
+  Stamp,
   Upload,
   Wand2,
 } from "lucide-react";
 import { useLocale } from "@/components/providers/locale-provider";
+import type { DocSampleKind } from "@/lib/doc-engine/sample-docs";
 import type { SampleKind } from "@/lib/image-engine/sample-images";
-import type { ToolId } from "@/lib/image-engine/types";
 import { GITHUB_URL } from "@/lib/site-config";
+import type { AnyToolId, SuiteId } from "@/lib/tool-routes";
 import { cn } from "@/lib/utils/cn";
 
 interface DropzoneStageProps {
-  activeTool: ToolId;
+  activeSuite: SuiteId;
+  activeTool: AnyToolId;
   onFilesSelected: (files: File[]) => void;
-  onSelectSample: (kind: SampleKind) => Promise<void>;
-  onSelectTool: (tool: ToolId) => void;
+  onSelectImageSample: (kind: SampleKind) => Promise<void>;
+  onSelectDocSample: (kind: DocSampleKind) => Promise<void>;
+  onSelectTool: (tool: AnyToolId) => void;
   onOpenPicker: () => void;
   errorMessage: string | null;
 }
 
-const TOOL_KEY_MAP: Record<
-  ToolId,
-  "transform" | "compress" | "removeBg" | "enhance" | "extras"
+const TOOL_DICT_KEY: Record<
+  AnyToolId,
+  | "transform"
+  | "compress"
+  | "removeBg"
+  | "enhance"
+  | "extras"
+  | "pdfMerge"
+  | "pdfOrganize"
+  | "pdfImage"
+  | "pdfWatermark"
+  | "docConvert"
 > = {
   transform: "transform",
   compress: "compress",
   "remove-bg": "removeBg",
   enhance: "enhance",
   extras: "extras",
+  "pdf-merge": "pdfMerge",
+  "pdf-organize": "pdfOrganize",
+  "pdf-image": "pdfImage",
+  "pdf-watermark": "pdfWatermark",
+  "doc-convert": "docConvert",
 };
 
-const FEATURE_CARDS: Array<{
-  id: ToolId;
-  dictKey: "transform" | "compress" | "removeBg" | "enhance" | "extras";
+const ALL_CARDS: Array<{
+  id: AnyToolId;
+  suite: SuiteId;
   icon: typeof Crop;
   accent: string;
 }> = [
-  {
-    id: "transform",
-    dictKey: "transform",
-    icon: Crop,
-    accent: "bg-zinc-100 text-zinc-900 dark:bg-zinc-800 dark:text-zinc-100",
-  },
-  {
-    id: "compress",
-    dictKey: "compress",
-    icon: Minimize2,
-    accent: "bg-emerald-500/10 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300",
-  },
-  {
-    id: "remove-bg",
-    dictKey: "removeBg",
-    icon: Eraser,
-    accent: "bg-orange-500/10 text-orange-700 dark:bg-orange-500/15 dark:text-orange-300",
-  },
-  {
-    id: "enhance",
-    dictKey: "enhance",
-    icon: Sparkles,
-    accent: "bg-amber-500/10 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300",
-  },
-  {
-    id: "extras",
-    dictKey: "extras",
-    icon: Wand2,
-    accent: "bg-sky-500/10 text-sky-700 dark:bg-sky-500/15 dark:text-sky-300",
-  },
+  { id: "transform", suite: "images", icon: Crop, accent: "bg-zinc-100 text-zinc-900 dark:bg-zinc-800 dark:text-zinc-100" },
+  { id: "compress", suite: "images", icon: Minimize2, accent: "bg-emerald-500/10 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300" },
+  { id: "remove-bg", suite: "images", icon: Eraser, accent: "bg-orange-500/10 text-orange-700 dark:bg-orange-500/15 dark:text-orange-300" },
+  { id: "enhance", suite: "images", icon: Sparkles, accent: "bg-amber-500/10 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300" },
+  { id: "extras", suite: "images", icon: Wand2, accent: "bg-sky-500/10 text-sky-700 dark:bg-sky-500/15 dark:text-sky-300" },
+  { id: "pdf-merge", suite: "docs", icon: FileStack, accent: "bg-rose-500/10 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300" },
+  { id: "pdf-organize", suite: "docs", icon: Layers, accent: "bg-amber-500/10 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300" },
+  { id: "pdf-image", suite: "docs", icon: FileImage, accent: "bg-teal-500/10 text-teal-700 dark:bg-teal-500/15 dark:text-teal-300" },
+  { id: "pdf-watermark", suite: "docs", icon: Stamp, accent: "bg-zinc-100 text-zinc-900 dark:bg-zinc-800 dark:text-zinc-100" },
+  { id: "doc-convert", suite: "docs", icon: ArrowRightLeft, accent: "bg-sky-500/10 text-sky-700 dark:bg-sky-500/15 dark:text-sky-300" },
 ];
 
 export function DropzoneStage({
+  activeSuite,
   activeTool,
   onFilesSelected,
-  onSelectSample,
+  onSelectImageSample,
+  onSelectDocSample,
   onSelectTool,
   onOpenPicker,
   errorMessage,
 }: DropzoneStageProps) {
   const { t } = useLocale();
   const [isDragging, setIsDragging] = useState(false);
-  const [loadingSample, setLoadingSample] = useState<SampleKind | null>(null);
+  const [loadingSample, setLoadingSample] = useState<string | null>(null);
+  const [gridFilter, setGridFilter] = useState<"all" | "images" | "docs">("all");
 
-  const activeKey = TOOL_KEY_MAP[activeTool];
+  const activeKey = TOOL_DICT_KEY[activeTool];
   const hero = t.dropzone.toolHero[activeKey];
-  const ActiveCard = FEATURE_CARDS.find((c) => c.id === activeTool) ?? FEATURE_CARDS[0];
-  const ActiveIcon = ActiveCard.icon;
+  const activeCard = ALL_CARDS.find((c) => c.id === activeTool) ?? ALL_CARDS[0];
+  const ActiveIcon = activeCard.icon;
+
+  const visibleCards =
+    gridFilter === "all"
+      ? ALL_CARDS
+      : ALL_CARDS.filter((c) => c.suite === gridFilter);
 
   const handleDragOver = (e: DragEvent<HTMLDivElement>) => {
     e.preventDefault();
@@ -102,9 +112,7 @@ export function DropzoneStage({
   const handleDragLeave = (e: DragEvent<HTMLDivElement>) => {
     e.preventDefault();
     e.stopPropagation();
-    if (e.currentTarget === e.target) {
-      setIsDragging(false);
-    }
+    if (e.currentTarget === e.target) setIsDragging(false);
   };
 
   const handleDrop = (e: DragEvent<HTMLDivElement>) => {
@@ -117,10 +125,10 @@ export function DropzoneStage({
     }
   };
 
-  const handleSampleClick = async (kind: SampleKind) => {
-    setLoadingSample(kind);
+  const runSample = async (id: string, fn: () => Promise<void>) => {
+    setLoadingSample(id);
     try {
-      await onSelectSample(kind);
+      await fn();
     } finally {
       setLoadingSample(null);
     }
@@ -157,7 +165,7 @@ export function DropzoneStage({
           </div>
         </div>
 
-        {/* Interactive Dropzone */}
+        {/* Smart Universal Dropzone */}
         <div
           onDragOver={handleDragOver}
           onDragLeave={handleDragLeave}
@@ -187,7 +195,7 @@ export function DropzoneStage({
             {isDragging ? (
               <Upload className="h-7 w-7 animate-bounce" />
             ) : (
-              <ImagePlus className="h-7 w-7" />
+              <FilePlus2 className="h-7 w-7" />
             )}
             <span className="absolute -top-1 -right-1 h-3.5 w-3.5 rounded-full border-2 border-white bg-orange-500 dark:border-zinc-900" />
           </div>
@@ -212,37 +220,84 @@ export function DropzoneStage({
           )}
         </div>
 
-        {/* Sample quick-start buttons */}
+        {/* Sample quick-start buttons tailored to active suite */}
         <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
           <span className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
             {t.dropzone.trySample}
           </span>
-          <button
-            type="button"
-            disabled={loadingSample !== null}
-            onClick={() => handleSampleClick("landscape")}
-            className="inline-flex items-center gap-1.5 rounded-full border border-zinc-200 bg-white px-3.5 py-1.5 text-xs font-medium text-zinc-700 shadow-xs transition-all hover:border-orange-500/60 hover:text-zinc-950 disabled:opacity-60 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:border-orange-400/60 dark:hover:text-white"
-          >
-            {loadingSample === "landscape" ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-            ) : (
-              <span className="h-3 w-4 rounded-[2px] bg-gradient-to-br from-slate-800 via-orange-500 to-amber-300" />
-            )}
-            <span>{t.dropzone.sampleLandscape}</span>
-          </button>
-          <button
-            type="button"
-            disabled={loadingSample !== null}
-            onClick={() => handleSampleClick("portrait")}
-            className="inline-flex items-center gap-1.5 rounded-full border border-zinc-200 bg-white px-3.5 py-1.5 text-xs font-medium text-zinc-700 shadow-xs transition-all hover:border-orange-500/60 hover:text-zinc-950 disabled:opacity-60 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:border-orange-400/60 dark:hover:text-white"
-          >
-            {loadingSample === "portrait" ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-            ) : (
-              <span className="h-4 w-3 rounded-[2px] bg-gradient-to-br from-zinc-900 via-sky-500 to-orange-400" />
-            )}
-            <span>{t.dropzone.samplePortrait}</span>
-          </button>
+
+          {activeSuite === "images" ? (
+            <>
+              <button
+                type="button"
+                disabled={loadingSample !== null}
+                onClick={() => runSample("landscape", () => onSelectImageSample("landscape"))}
+                className="inline-flex items-center gap-1.5 rounded-full border border-zinc-200 bg-white px-3.5 py-1.5 text-xs font-medium text-zinc-700 shadow-xs transition-all hover:border-orange-500/60 hover:text-zinc-950 disabled:opacity-60 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:border-orange-400/60"
+              >
+                {loadingSample === "landscape" ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <span className="h-3 w-4 rounded-[2px] bg-gradient-to-br from-slate-800 via-orange-500 to-amber-300" />
+                )}
+                <span>{t.dropzone.sampleLandscape}</span>
+              </button>
+              <button
+                type="button"
+                disabled={loadingSample !== null}
+                onClick={() => runSample("portrait", () => onSelectImageSample("portrait"))}
+                className="inline-flex items-center gap-1.5 rounded-full border border-zinc-200 bg-white px-3.5 py-1.5 text-xs font-medium text-zinc-700 shadow-xs transition-all hover:border-orange-500/60 hover:text-zinc-950 disabled:opacity-60 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:border-orange-400/60"
+              >
+                {loadingSample === "portrait" ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <span className="h-4 w-3 rounded-[2px] bg-gradient-to-br from-zinc-900 via-sky-500 to-orange-400" />
+                )}
+                <span>{t.dropzone.samplePortrait}</span>
+              </button>
+            </>
+          ) : (
+            <>
+              <button
+                type="button"
+                disabled={loadingSample !== null}
+                onClick={() => runSample("pdf", () => onSelectDocSample("pdf"))}
+                className="inline-flex items-center gap-1.5 rounded-full border border-zinc-200 bg-white px-3.5 py-1.5 text-xs font-medium text-zinc-700 shadow-xs transition-all hover:border-orange-500/60 hover:text-zinc-950 disabled:opacity-60 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:border-orange-400/60"
+              >
+                {loadingSample === "pdf" ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <FileStack className="h-3.5 w-3.5 text-rose-500" />
+                )}
+                <span>{t.dropzone.samplePdf}</span>
+              </button>
+              <button
+                type="button"
+                disabled={loadingSample !== null}
+                onClick={() => runSample("docx", () => onSelectDocSample("docx"))}
+                className="inline-flex items-center gap-1.5 rounded-full border border-zinc-200 bg-white px-3.5 py-1.5 text-xs font-medium text-zinc-700 shadow-xs transition-all hover:border-orange-500/60 hover:text-zinc-950 disabled:opacity-60 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:border-orange-400/60"
+              >
+                {loadingSample === "docx" ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <ArrowRightLeft className="h-3.5 w-3.5 text-sky-500" />
+                )}
+                <span>{t.dropzone.sampleDocx}</span>
+              </button>
+              <button
+                type="button"
+                disabled={loadingSample !== null}
+                onClick={() => runSample("csv", () => onSelectDocSample("csv"))}
+                className="inline-flex items-center gap-1.5 rounded-full border border-zinc-200 bg-white px-3.5 py-1.5 text-xs font-medium text-zinc-700 shadow-xs transition-all hover:border-orange-500/60 hover:text-zinc-950 disabled:opacity-60 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:border-orange-400/60"
+              >
+                {loadingSample === "csv" ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Layers className="h-3.5 w-3.5 text-emerald-500" />
+                )}
+                <span>{t.dropzone.sampleCsv}</span>
+              </button>
+            </>
+          )}
         </div>
 
         {/* Simple 3-step onboarding strip */}
@@ -255,20 +310,44 @@ export function DropzoneStage({
           ))}
         </div>
 
-        {/* 5-Tool Suite Cards — selects tool cleanly without jumping OS file picker */}
+        {/* Filterable 10-Tool Directory */}
         <section className="mt-10 w-full">
-          <div className="mb-4 text-center">
-            <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
-              {t.dropzone.roadmapTitle}
-            </h2>
-            <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-500">
-              {t.dropzone.roadmapSubtitle}
-            </p>
+          <div className="mb-4 flex flex-col items-center justify-between gap-3 sm:flex-row">
+            <div>
+              <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                {t.dropzone.roadmapTitle}
+              </h2>
+              <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-500">
+                {t.dropzone.roadmapSubtitle}
+              </p>
+            </div>
+            <div className="flex rounded-lg border border-zinc-200 bg-white p-0.5 text-xs font-medium dark:border-zinc-800 dark:bg-zinc-900">
+              {(["all", "images", "docs"] as const).map((tab) => (
+                <button
+                  key={tab}
+                  type="button"
+                  onClick={() => setGridFilter(tab)}
+                  className={cn(
+                    "rounded-md px-3 py-1 transition-colors",
+                    gridFilter === tab
+                      ? "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950"
+                      : "text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100"
+                  )}
+                >
+                  {tab === "all"
+                    ? t.suites.all
+                    : tab === "images"
+                      ? t.suites.images
+                      : t.suites.docs}
+                </button>
+              ))}
+            </div>
           </div>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
-            {FEATURE_CARDS.map(({ id, dictKey, icon: Icon, accent }) => {
-              const info = t.roadmap[dictKey];
+            {visibleCards.map(({ id, icon: Icon, accent }) => {
+              const key = TOOL_DICT_KEY[id];
+              const info = t.roadmap[key];
               const isSelected = activeTool === id;
               return (
                 <button
@@ -323,7 +402,7 @@ export function DropzoneStage({
           </div>
         </section>
 
-        {/* Compact crawlable FAQ for search & first-time clarity */}
+        {/* Compact crawlable FAQ */}
         <section className="mt-14 w-full border-t border-zinc-200/80 pt-10 dark:border-zinc-800/80">
           <h2 className="mb-5 text-center text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
             {t.faq.title}

@@ -9,15 +9,20 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint .",
-    "test": "vitest run"
+    "test": "vitest run",
+    "postinstall": "node -e \"const fs=require('fs');if(fs.existsSync('node_modules/pdfjs-dist/build/pdf.worker.min.mjs')){fs.mkdirSync('public',{recursive:true});fs.copyFileSync('node_modules/pdfjs-dist/build/pdf.worker.min.mjs','public/pdf.worker.min.mjs');}\""
   },
   "dependencies": {
     "@imgly/background-removal": "^1.7.0",
     "clsx": "^2.1.1",
+    "docx": "^9.19.0",
     "jszip": "^3.10.2",
     "lucide-react": "^0.511.0",
+    "mammoth": "^1.13.1",
     "next": "^15.3.3",
     "next-themes": "^0.4.6",
+    "pdf-lib": "^1.17.1",
+    "pdfjs-dist": "^6.5.438",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
     "tailwind-merge": "^3.3.1"

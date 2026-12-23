@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Inter, JetBrains_Mono } from "next/font/google";
 import { LocaleProvider } from "@/components/providers/locale-provider";
+import { StudioSessionProvider } from "@/components/providers/studio-session-provider";
 import { ThemeProvider } from "@/components/providers/theme-provider";
 import { dictionaries } from "@/lib/i18n/dictionaries";
 import {
@@ -130,7 +131,9 @@ export default function RootLayout({
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
         />
         <ThemeProvider>
-          <LocaleProvider>{children}</LocaleProvider>
+          <LocaleProvider>
+            <StudioSessionProvider>{children}</StudioSessionProvider>
+          </LocaleProvider>
         </ThemeProvider>
       </body>
     </html>

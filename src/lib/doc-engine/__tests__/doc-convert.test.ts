@@ -1,0 +1,106 @@
+import { describe, expect, it } from "vitest";
+import {
+  buildDocxFromMarkdown,
+  convertDocxArrayBuffer,
+  htmlToMarkdown,
+  markdownToHtml,
+  objectsToCsv,
+  parseCsvToObjects,
+} from "@/lib/doc-engine/doc-convert";
+import {
+  TOOL_ROUTES,
+  detectTargetToolForFiles,
+  resolveRouteParams,
+} from "@/lib/tool-routes";
+
+describe("CSV ↔ JSON conversion", () => {
+  it("parses quoted commas and escaped quotes accurately", () => {
+    const csv = [
+      "name,note,city",
+      '"An ""Alpha""", "Line, with comma", "Hanoi"',
+      "Binh,Simple note,Da Nang",
+    ].join("\n");
+
+    const rows = parseCsvToObjects(csv);
+    expect(rows).toHaveLength(2);
+    expect(rows[0].name).toBe('An "Alpha"');
+    expect(rows[0].note.trim()).toBe("Line, with comma");
+    expect(rows[1].city).toBe("Da Nang");
+
+    const roundTrip = objectsToCsv(rows);
+    expect(roundTrip).toContain('"Line, with comma"');
+    expect(parseCsvToObjects(roundTrip)).toHaveLength(2);
+  });
+});
+
+describe("Markdown ↔ HTML & DOCX round-trip", () => {
+  it("converts Markdown to HTML safely and back to Markdown", () => {
+    const md = "# Hello Cadre\n\nThis is **bold** and *italic*.\n\n- One\n- Two";
+    const html = markdownToHtml(md);
+    expect(html).toContain("<h1>Hello Cadre</h1>");
+    expect(html).toContain("<strong>bold</strong>");
+    expect(html).toContain("<li>One</li>");
+
+    const back = htmlToMarkdown(html);
+    expect(back).toContain("# Hello Cadre");
+    expect(back).toContain("**bold**");
+    expect(back).toContain("- One");
+  });
+
+  it("escapes raw script tags in Markdown", () => {
+    const html = markdownToHtml("<script>alert(1)</script>");
+    expect(html).not.toContain("<script>");
+    expect(html).toContain("&lt;script&gt;");
+  });
+
+  it("generates a real .docx file and reads it back with mammoth", async () => {
+    const md = "# Báo cáo Quý 4\n\nNội dung tiếng Việt đầy đủ dấu.\n\n- Mục 1\n- Mục 2";
+    const bytes = await buildDocxFromMarkdown(md, "Bao cao");
+    expect(bytes.byteLength).toBeGreaterThan(500);
+
+    const parsed = await convertDocxArrayBuffer(
+      bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer
+    );
+    expect(parsed.text).toContain("Báo cáo Quý 4");
+    expect(parsed.text).toContain("Nội dung tiếng Việt đầy đủ dấu.");
+  });
+});
+
+describe("tool routes & smart file detection", () => {
+  it("resolves all 10 static tool routes", () => {
+    expect(TOOL_ROUTES).toHaveLength(10);
+    expect(resolveRouteParams("pdf", "merge")?.tool).toBe("pdf-merge");
+    expect(resolveRouteParams("docs", "convert")?.tool).toBe("doc-convert");
+    expect(resolveRouteParams("image", "compress")?.tool).toBe("compress");
+    expect(resolveRouteParams("unknown", "nope")).toBeNull();
+  });
+
+  it("auto-routes dropped files to the right studio", () => {
+    expect(
+      detectTargetToolForFiles(
+        [{ name: "a.pdf", type: "application/pdf" }, { name: "b.pdf", type: "application/pdf" }],
+        "images",
+        "transform"
+      )?.tool
+    ).toBe("pdf-merge");
+
+    expect(
+      detectTargetToolForFiles(
+        [{ name: "report.docx", type: "" }],
+        "images",
+        "transform"
+      )?.tool
+    ).toBe("doc-convert");
+
+    expect(
+      detectTargetToolForFiles(
+        [
+          { name: "1.png", type: "image/png" },
+          { name: "2.png", type: "image/png" },
+        ],
+        "docs",
+        "pdf-merge"
+      )?.tool
+    ).toBe("compress");
+  });
+});

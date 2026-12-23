@@ -4,34 +4,43 @@ import { useEffect, useState } from "react";
 import { useTheme } from "next-themes";
 import {
   ArrowLeft,
+  ArrowRightLeft,
   Crop,
   Download,
   Eraser,
+  FileImage,
+  FileStack,
+  FileText,
   FolderOpen,
+  Image as ImageIcon,
   Languages,
+  Layers,
   Minimize2,
   Moon,
   Sparkles,
+  Stamp,
   Sun,
   Wand2,
 } from "lucide-react";
 import { useLocale } from "@/components/providers/locale-provider";
 import { BrandLogo } from "@/components/studio/brand-logo";
-import type { ToolId } from "@/lib/image-engine/types";
+import type { AnyToolId, DocToolId, ImageToolId, SuiteId } from "@/lib/tool-routes";
 import { cn } from "@/lib/utils/cn";
 
 interface StudioHeaderProps {
-  activeTool: ToolId;
-  onSelectTool: (tool: ToolId) => void;
-  hasImage: boolean;
+  activeSuite: SuiteId;
+  activeTool: AnyToolId;
+  onSelectSuite: (suite: SuiteId) => void;
+  onSelectTool: (tool: AnyToolId) => void;
+  hasActiveFile: boolean;
   onGoHome: () => void;
-  onPickNewImage: () => void;
+  onPickNewFile: () => void;
   onTriggerExport?: () => void;
   isExporting?: boolean;
 }
 
-const TOOL_ITEMS: Array<{
-  id: ToolId;
+const IMAGE_NAV_ITEMS: Array<{
+  id: ImageToolId;
   icon: typeof Crop;
   labelKey: "transform" | "compress" | "removeBg" | "enhance" | "extras";
 }> = [
@@ -42,12 +51,26 @@ const TOOL_ITEMS: Array<{
   { id: "extras", icon: Wand2, labelKey: "extras" },
 ];
 
+const DOC_NAV_ITEMS: Array<{
+  id: DocToolId;
+  icon: typeof FileStack;
+  labelKey: "pdfMerge" | "pdfOrganize" | "pdfImage" | "pdfWatermark" | "docConvert";
+}> = [
+  { id: "pdf-merge", icon: FileStack, labelKey: "pdfMerge" },
+  { id: "pdf-organize", icon: Layers, labelKey: "pdfOrganize" },
+  { id: "pdf-image", icon: FileImage, labelKey: "pdfImage" },
+  { id: "pdf-watermark", icon: Stamp, labelKey: "pdfWatermark" },
+  { id: "doc-convert", icon: ArrowRightLeft, labelKey: "docConvert" },
+];
+
 export function StudioHeader({
+  activeSuite,
   activeTool,
+  onSelectSuite,
   onSelectTool,
-  hasImage,
+  hasActiveFile,
   onGoHome,
-  onPickNewImage,
+  onPickNewFile,
   onTriggerExport,
   isExporting = false,
 }: StudioHeaderProps) {
@@ -60,17 +83,18 @@ export function StudioHeader({
   }, []);
 
   const isDark = mounted ? resolvedTheme === "dark" : true;
+  const navItems = activeSuite === "images" ? IMAGE_NAV_ITEMS : DOC_NAV_ITEMS;
 
   return (
     <header className="sticky top-0 z-40 shrink-0 border-b border-zinc-200/85 bg-white/90 backdrop-blur-md dark:border-zinc-800/85 dark:bg-zinc-950/90">
       <div className="mx-auto flex h-16 w-full items-center justify-between gap-2 px-4 lg:grid lg:grid-cols-[1fr_auto_1fr] lg:items-center lg:gap-4 lg:px-6">
-        {/* Column 1: Brand + explicit Home button while editing */}
-        <div className="flex items-center justify-self-start gap-2">
+        {/* Column 1: Brand + Suite Switcher + explicit Home button when editing */}
+        <div className="flex items-center justify-self-start gap-2.5">
           <button
             type="button"
             onClick={onGoHome}
-            title={hasImage ? t.nav.backHome : t.brand.name}
-            className="group flex shrink-0 items-center gap-2.5 rounded-lg whitespace-nowrap focus:outline-none focus-visible:ring-2 focus-visible:ring-orange-500"
+            title={hasActiveFile ? t.nav.backHome : t.brand.name}
+            className="group flex shrink-0 items-center gap-2 rounded-lg whitespace-nowrap focus:outline-none focus-visible:ring-2 focus-visible:ring-orange-500"
           >
             <BrandLogo className="h-9 w-9 transition-transform duration-150 group-hover:scale-[1.04]" />
             <span className="text-base font-semibold tracking-tight text-zinc-900 dark:text-zinc-50">
@@ -78,28 +102,65 @@ export function StudioHeader({
             </span>
           </button>
 
-          {hasImage && (
-            <>
-              <span className="h-5 w-px bg-zinc-200 dark:bg-zinc-800" aria-hidden="true" />
-              <button
-                type="button"
-                onClick={onGoHome}
-                title={t.nav.backHome}
-                className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-zinc-200/90 bg-zinc-50 px-2.5 text-xs font-medium whitespace-nowrap text-zinc-700 transition-colors hover:border-zinc-300 hover:bg-zinc-100 hover:text-zinc-950 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:border-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-50"
-              >
-                <ArrowLeft className="h-3.5 w-3.5 shrink-0" />
-                <span>{t.nav.home}</span>
-              </button>
-            </>
+          <span className="hidden h-5 w-px bg-zinc-200 sm:block dark:bg-zinc-800" aria-hidden="true" />
+
+          {/* Clean Suite Switcher */}
+          <div
+            role="tablist"
+            aria-label="Workspace suite"
+            className="hidden items-center rounded-lg border border-zinc-200/90 bg-zinc-100/90 p-0.5 sm:flex dark:border-zinc-800 dark:bg-zinc-900"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeSuite === "images"}
+              onClick={() => onSelectSuite("images")}
+              className={cn(
+                "inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 text-xs font-semibold whitespace-nowrap transition-all",
+                activeSuite === "images"
+                  ? "bg-white text-zinc-950 shadow-xs dark:bg-zinc-800 dark:text-zinc-50"
+                  : "text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100"
+              )}
+            >
+              <ImageIcon className="h-3.5 w-3.5" />
+              <span>{t.suites.images}</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeSuite === "docs"}
+              onClick={() => onSelectSuite("docs")}
+              className={cn(
+                "inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 text-xs font-semibold whitespace-nowrap transition-all",
+                activeSuite === "docs"
+                  ? "bg-white text-zinc-950 shadow-xs dark:bg-zinc-800 dark:text-zinc-50"
+                  : "text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100"
+              )}
+            >
+              <FileText className="h-3.5 w-3.5" />
+              <span>{t.suites.docs}</span>
+            </button>
+          </div>
+
+          {hasActiveFile && (
+            <button
+              type="button"
+              onClick={onGoHome}
+              title={t.nav.backHome}
+              className="inline-flex h-8 items-center gap-1 rounded-lg border border-zinc-200/90 bg-zinc-50 px-2 text-xs font-medium whitespace-nowrap text-zinc-700 transition-colors hover:border-zinc-300 hover:bg-zinc-100 hover:text-zinc-950 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:border-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-50"
+            >
+              <ArrowLeft className="h-3.5 w-3.5 shrink-0" />
+              <span className="hidden xl:inline">{t.nav.home}</span>
+            </button>
           )}
         </div>
 
         {/* Column 2: Dead-centered 5-Tool Suite Switcher */}
         <nav
-          aria-label="Image Tools"
+          aria-label={activeSuite === "images" ? "Image Tools" : "PDF and Document Tools"}
           className="hidden items-center gap-1 justify-self-center rounded-xl border border-zinc-200/85 bg-zinc-100/85 p-1 lg:flex dark:border-zinc-800 dark:bg-zinc-900/95"
         >
-          {TOOL_ITEMS.map(({ id, icon: Icon, labelKey }) => {
+          {navItems.map(({ id, icon: Icon, labelKey }) => {
             const active = activeTool === id;
             return (
               <button
@@ -107,7 +168,7 @@ export function StudioHeader({
                 type="button"
                 onClick={() => onSelectTool(id)}
                 className={cn(
-                  "flex items-center gap-2 rounded-lg px-3.5 py-2 text-[13.5px] font-medium whitespace-nowrap transition-all",
+                  "flex items-center gap-1.5 rounded-lg px-3 py-2 text-[13px] font-medium whitespace-nowrap transition-all",
                   active
                     ? "bg-white text-zinc-950 shadow-sm dark:bg-zinc-800 dark:text-zinc-50"
                     : "text-zinc-600 hover:bg-white/60 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800/60 dark:hover:text-zinc-100"
@@ -129,18 +190,18 @@ export function StudioHeader({
 
         {/* Column 3: Right actions */}
         <div className="flex shrink-0 items-center justify-self-end gap-2">
-          {hasImage && (
+          {hasActiveFile && (
             <button
               type="button"
-              onClick={onPickNewImage}
+              onClick={onPickNewFile}
               className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-3 text-[13px] font-medium whitespace-nowrap text-zinc-700 transition-colors hover:bg-zinc-100 hover:text-zinc-900 dark:border-zinc-700/80 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
             >
               <FolderOpen className="h-4 w-4 shrink-0" />
-              <span className="hidden sm:inline">{t.nav.replaceImage}</span>
+              <span className="hidden xl:inline">{t.nav.replaceFile}</span>
             </button>
           )}
 
-          {hasImage && onTriggerExport && (
+          {hasActiveFile && onTriggerExport && (
             <button
               type="button"
               onClick={onTriggerExport}
@@ -148,7 +209,7 @@ export function StudioHeader({
               className="hidden h-9 items-center gap-1.5 rounded-lg bg-zinc-900 px-3.5 text-[13px] font-semibold whitespace-nowrap text-white shadow-sm transition-colors hover:bg-zinc-800 disabled:opacity-60 sm:inline-flex dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-white"
             >
               <Download className="h-4 w-4 shrink-0" />
-              <span>{t.nav.exportBtn}</span>
+              <span className="hidden xl:inline">{t.nav.exportBtn}</span>
             </button>
           )}
 
@@ -183,27 +244,58 @@ export function StudioHeader({
         </div>
       </div>
 
-      {/* Compact mobile/tablet tool strip */}
-      <div className="flex items-center gap-1.5 overflow-x-auto border-t border-zinc-200/75 bg-white/95 px-3 py-2 lg:hidden dark:border-zinc-800/80 dark:bg-zinc-950/95">
-        {TOOL_ITEMS.map(({ id, icon: Icon, labelKey }) => {
-          const active = activeTool === id;
-          return (
-            <button
-              key={id}
-              type="button"
-              onClick={() => onSelectTool(id)}
-              className={cn(
-                "flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-[13px] font-medium whitespace-nowrap transition-colors",
-                active
-                  ? "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950"
-                  : "bg-zinc-100 text-zinc-600 dark:bg-zinc-900 dark:text-zinc-400"
-              )}
-            >
-              <Icon className="h-3.5 w-3.5" />
-              <span>{t.nav[labelKey]}</span>
-            </button>
-          );
-        })}
+      {/* Compact mobile/tablet suite + tool strip */}
+      <div className="flex flex-col gap-1.5 border-t border-zinc-200/75 bg-white/95 px-3 py-2 lg:hidden dark:border-zinc-800/80 dark:bg-zinc-950/95">
+        <div className="flex gap-1 sm:hidden">
+          <button
+            type="button"
+            onClick={() => onSelectSuite("images")}
+            className={cn(
+              "flex flex-1 items-center justify-center gap-1.5 rounded-lg py-1.5 text-xs font-semibold",
+              activeSuite === "images"
+                ? "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950"
+                : "bg-zinc-100 text-zinc-600 dark:bg-zinc-900 dark:text-zinc-400"
+            )}
+          >
+            <ImageIcon className="h-3.5 w-3.5" />
+            <span>{t.suites.images}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => onSelectSuite("docs")}
+            className={cn(
+              "flex flex-1 items-center justify-center gap-1.5 rounded-lg py-1.5 text-xs font-semibold",
+              activeSuite === "docs"
+                ? "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950"
+                : "bg-zinc-100 text-zinc-600 dark:bg-zinc-900 dark:text-zinc-400"
+            )}
+          >
+            <FileText className="h-3.5 w-3.5" />
+            <span>{t.suites.docs}</span>
+          </button>
+        </div>
+
+        <div className="flex items-center gap-1.5 overflow-x-auto">
+          {navItems.map(({ id, icon: Icon, labelKey }) => {
+            const active = activeTool === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                onClick={() => onSelectTool(id)}
+                className={cn(
+                  "flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-[13px] font-medium whitespace-nowrap transition-colors",
+                  active
+                    ? "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950"
+                    : "bg-zinc-100 text-zinc-600 dark:bg-zinc-900 dark:text-zinc-400"
+                )}
+              >
+                <Icon className="h-3.5 w-3.5" />
+                <span>{t.nav[labelKey]}</span>
+              </button>
+            );
+          })}
+        </div>
       </div>
     </header>
   );

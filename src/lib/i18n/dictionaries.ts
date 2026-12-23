@@ -36,16 +36,26 @@ export interface Dictionary {
     aiDone: string;
     resetDone: string;
   };
+  suites: {
+    all: string;
+    images: string;
+    docs: string;
+  };
   nav: {
     transform: string;
     compress: string;
     removeBg: string;
     enhance: string;
     extras: string;
+    pdfMerge: string;
+    pdfOrganize: string;
+    pdfImage: string;
+    pdfWatermark: string;
+    docConvert: string;
     ready: string;
     home: string;
     backHome: string;
-    replaceImage: string;
+    replaceFile: string;
     exportBtn: string;
     toggleTheme: string;
     switchLang: string;
@@ -62,12 +72,24 @@ export interface Dictionary {
     trySample: string;
     sampleLandscape: string;
     samplePortrait: string;
+    samplePdf: string;
+    sampleDocx: string;
+    sampleCsv: string;
     unsupportedFile: string;
     roadmapTitle: string;
     roadmapSubtitle: string;
     steps: [string, string, string];
     toolHero: Record<
-      "transform" | "compress" | "removeBg" | "enhance" | "extras",
+      | "transform"
+      | "compress"
+      | "removeBg"
+      | "enhance"
+      | "extras"
+      | "pdfMerge"
+      | "pdfOrganize"
+      | "pdfImage"
+      | "pdfWatermark"
+      | "docConvert",
       { title: string; subtitle: string; cta: string; highlights: [string, string, string] }
     >;
   };
@@ -77,6 +99,68 @@ export interface Dictionary {
     removeBg: { title: string; desc: string };
     enhance: { title: string; desc: string };
     extras: { title: string; desc: string };
+    pdfMerge: { title: string; desc: string };
+    pdfOrganize: { title: string; desc: string };
+    pdfImage: { title: string; desc: string };
+    pdfWatermark: { title: string; desc: string };
+    docConvert: { title: string; desc: string };
+  };
+  docs: {
+    pages: string;
+    addPdfs: string;
+    addImages: string;
+    mergeTitle: string;
+    mergeBtn: string;
+    merging: string;
+    reverseOrder: string;
+    openInOrganize: string;
+    organizeTitle: string;
+    rangePlaceholder: string;
+    applyRange: string;
+    selectAll: string;
+    selectOdd: string;
+    selectEven: string;
+    clearSelection: string;
+    saveOrganized: string;
+    extractSelected: string;
+    splitAllZip: string;
+    rotateLeft: string;
+    rotateRight: string;
+    deletePage: string;
+    moveUp: string;
+    moveDown: string;
+    pdfToImgTab: string;
+    imgToPdfTab: string;
+    scaleLabel: string;
+    exportPage: string;
+    editInImageStudio: string;
+    downloadAllZip: string;
+    pageSize: string;
+    orientation: string;
+    portrait: string;
+    landscape: string;
+    marginLabel: string;
+    createPdf: string;
+    watermarkTitle: string;
+    watermarkEnable: string;
+    watermarkText: string;
+    watermarkColor: string;
+    watermarkSize: string;
+    watermarkOpacity: string;
+    watermarkAngle: string;
+    watermarkTiled: string;
+    pageNumbersTitle: string;
+    pageNumbersEnable: string;
+    position: string;
+    formatStyle: string;
+    applyStampBtn: string;
+    convertTitle: string;
+    sourceLabel: string;
+    targetFormat: string;
+    convertDownload: string;
+    copyOutput: string;
+    openDocxHint: string;
+    noPdfLoaded: string;
   };
   faq: {
     title: string;
@@ -372,40 +456,53 @@ export const dictionaries: Record<Locale, Dictionary> = {
       aiDone: "Background removed",
       resetDone: "Reset to original",
     },
+    suites: {
+      all: "All Tools",
+      images: "Images",
+      docs: "PDF & Docs",
+    },
     nav: {
       transform: "Transform",
       compress: "Compress",
       removeBg: "Remove BG",
       enhance: "Enhance",
       extras: "Extras",
+      pdfMerge: "Merge",
+      pdfOrganize: "Organize",
+      pdfImage: "PDF ↔ Img",
+      pdfWatermark: "Stamp",
+      docConvert: "Convert",
       ready: "Live",
       home: "Home",
       backHome: "Back to home",
-      replaceImage: "New Image",
+      replaceFile: "New File",
       exportBtn: "Export",
       toggleTheme: "Toggle Light / Dark theme",
       switchLang: "Switch English / Vietnamese",
     },
     dropzone: {
-      badge: "Open Source · Zero Uploads · No API Keys",
-      title: "Fast, crisp & private image editing right in your browser",
+      badge: "Open Source · Zero Accounts · No Watermarks",
+      title: "Fast, crisp image, PDF & document editing in your browser",
       subtitle:
-        "Resize, crop for social platforms, batch-compress, remove backgrounds, enhance & upscale, add watermarks, and strip EXIF — directly on your machine.",
-      dropActive: "Drop your image to open the studio",
-      selectBtn: "Choose an image",
-      selectBatchBtn: "Choose images (batch supported)",
-      pasteHint: "or press Ctrl/⌘ + V to paste",
-      formatsHint: "Supports PNG, JPEG, WebP, AVIF, GIF, SVG",
-      trySample: "Or try a sample image:",
+        "Drop any image, PDF, Word (.docx), Markdown, HTML, CSV, or JSON file — Cadre automatically opens the right studio for you.",
+      dropActive: "Drop your file(s) to open",
+      selectBtn: "Choose a file",
+      selectBatchBtn: "Choose files (batch supported)",
+      pasteHint: "or press Ctrl/⌘ + V to paste an image",
+      formatsHint: "Images (PNG, JPG, WebP, AVIF) · PDF · DOCX · MD · HTML · CSV · JSON",
+      trySample: "Or try a sample:",
       sampleLandscape: "Landscape (1600×1066)",
       samplePortrait: "Portrait Poster (1200×1500)",
-      unsupportedFile: "Unsupported file type. Please choose a valid image file.",
-      roadmapTitle: "5-in-1 Image Studio",
-      roadmapSubtitle: "Click a tool to preview it, then drop or choose an image to start.",
+      samplePdf: "Sample PDF (3 pages)",
+      sampleDocx: "Sample Word (.docx)",
+      sampleCsv: "Sample CSV",
+      unsupportedFile: "Unsupported file type. Please choose an image, PDF, DOCX, MD, HTML, CSV, or JSON file.",
+      roadmapTitle: "10-in-1 File Studio",
+      roadmapSubtitle: "Pick any tool below, then drop or choose a file to start.",
       steps: [
-        "1. Pick, drop, or paste an image",
-        "2. Switch freely across all 5 tools",
-        "3. Export privately — zero uploads",
+        "1. Drop any image, PDF, or document",
+        "2. Switch freely between all 10 tools",
+        "3. Export cleanly — no watermarks",
       ],
       toolHero: {
         transform: {
@@ -425,7 +522,7 @@ export const dictionaries: Record<Locale, Dictionary> = {
         removeBg: {
           title: "Remove backgrounds & swap backdrops cleanly",
           subtitle:
-            "Use in-browser AI cutout or instant offline Smart Color Key with eyedropper, edge-connected fill, refine brush, and drop shadows.",
+            "Use in-browser AI cutout or instant Smart Color Key with eyedropper, edge-connected fill, refine brush, and drop shadows.",
           cta: "Choose an image to cut out",
           highlights: ["AI Auto Cutout", "Smart Color Key", "Refine Brush"],
         },
@@ -443,29 +540,111 @@ export const dictionaries: Record<Locale, Dictionary> = {
           cta: "Choose an image for extras",
           highlights: ["Text & Logo Marks", "EXIF/GPS Stripper", "macOS Mockups"],
         },
+        pdfMerge: {
+          title: "Merge multiple PDFs in seconds",
+          subtitle:
+            "Drop two or more PDF files, preview their cover pages, reorder or reverse sequence, and combine into one clean PDF.",
+          cta: "Choose PDF files to merge",
+          highlights: ["Live Thumbnails", "Drag / Reorder", "Instant Merge"],
+        },
+        pdfOrganize: {
+          title: "Split, reorder, rotate & delete PDF pages",
+          subtitle:
+            "Select page ranges, rotate individual pages, remove unwanted pages, extract a subset, or split every page into a ZIP.",
+          cta: "Choose a PDF to organize",
+          highlights: ["Range Selector", "Per-Page Rotate", "Split to ZIP"],
+        },
+        pdfImage: {
+          title: "Convert PDF ↔ Images cleanly",
+          subtitle:
+            "Render PDF pages to crisp PNG, JPEG, or WebP (send straight to Image Studio), or turn photo batches into A4/Letter PDFs.",
+          cta: "Choose a PDF or images",
+          highlights: ["High-DPI Export", "Images → PDF", "ZIP Download"],
+        },
+        pdfWatermark: {
+          title: "Stamp watermarks & page numbers on PDFs",
+          subtitle:
+            "Add single or diagonal tiled Unicode watermarks and clean automatic page numbering with live preview.",
+          cta: "Choose a PDF to stamp",
+          highlights: ["Unicode / Vietnamese", "Tiled Watermark", "Page Numbers"],
+        },
+        docConvert: {
+          title: "Convert Word, PDF, Markdown, HTML & CSV",
+          subtitle:
+            "Convert .docx ↔ PDF/HTML/Markdown/TXT, PDF → DOCX/MD/TXT, and CSV ↔ JSON seamlessly with live side-by-side preview.",
+          cta: "Choose a document to convert",
+          highlights: ["DOCX ↔ PDF / MD", "PDF → Word", "CSV ↔ JSON"],
+        },
       },
     },
     roadmap: {
-      transform: {
-        title: "Resize, Crop & Rotate",
-        desc: "Social presets, 8-handle cropping, aspect lock, flip & straighten.",
-      },
-      compress: {
-        title: "Compress & Convert",
-        desc: "Shrink WebP, AVIF, JPEG, PNG by quality or target KB, batch + ZIP.",
-      },
-      removeBg: {
-        title: "Remove Background",
-        desc: "In-browser AI cutout & instant color key with refine brush and backdrops.",
-      },
-      enhance: {
-        title: "Enhance & Upscale",
-        desc: "1-click auto fix, 2×–4× upscale, color presets & Before/After slider.",
-      },
-      extras: {
-        title: "Watermark, EXIF & Mockups",
-        desc: "Text/logo watermarks, inspect & strip EXIF/GPS, rounded mockup frames.",
-      },
+      transform: { title: "Resize, Crop & Rotate", desc: "Social presets, 8-handle crop, aspect lock, flip & straighten." },
+      compress: { title: "Compress & Convert", desc: "Shrink WebP, AVIF, JPEG, PNG by quality or target KB, batch + ZIP." },
+      removeBg: { title: "Remove Background", desc: "AI cutout & Smart Color Key with refine brush and backdrops." },
+      enhance: { title: "Enhance & Upscale", desc: "1-click auto fix, 2×–4× upscale, color presets & Before/After." },
+      extras: { title: "Watermark, EXIF & Mockups", desc: "Text/logo marks, strip EXIF/GPS, rounded macOS mockup frames." },
+      pdfMerge: { title: "Merge PDF", desc: "Combine multiple PDFs with thumbnails, reorder & reverse." },
+      pdfOrganize: { title: "Split & Organize PDF", desc: "Reorder, rotate, delete, extract ranges or split all to ZIP." },
+      pdfImage: { title: "PDF ↔ Image", desc: "Render PDF pages to PNG/JPG/WebP or pack photos into PDF." },
+      pdfWatermark: { title: "PDF Watermark & Pages", desc: "Unicode watermarks (single/tiled) & automatic page numbers." },
+      docConvert: { title: "Convert Documents", desc: "DOCX, PDF, Markdown, HTML, TXT, CSV & JSON converter." },
+    },
+    docs: {
+      pages: "pages",
+      addPdfs: "Add PDFs",
+      addImages: "Add Images",
+      mergeTitle: "PDF Queue",
+      mergeBtn: "Merge & Download PDF",
+      merging: "Merging...",
+      reverseOrder: "Reverse Order",
+      openInOrganize: "Open in Organize",
+      organizeTitle: "Page Tools",
+      rangePlaceholder: "e.g. 1-3, 5",
+      applyRange: "Select",
+      selectAll: "All",
+      selectOdd: "Odd",
+      selectEven: "Even",
+      clearSelection: "Clear",
+      saveOrganized: "Save Organized PDF",
+      extractSelected: "Extract Selected",
+      splitAllZip: "Split All (.ZIP)",
+      rotateLeft: "Rotate -90°",
+      rotateRight: "Rotate +90°",
+      deletePage: "Delete",
+      moveUp: "Move up",
+      moveDown: "Move down",
+      pdfToImgTab: "PDF → Images",
+      imgToPdfTab: "Images → PDF",
+      scaleLabel: "Resolution",
+      exportPage: "Download",
+      editInImageStudio: "Edit in Image Studio",
+      downloadAllZip: "Download All (.ZIP)",
+      pageSize: "Page Size",
+      orientation: "Orientation",
+      portrait: "Portrait",
+      landscape: "Landscape",
+      marginLabel: "Margin",
+      createPdf: "Create & Download PDF",
+      watermarkTitle: "Watermark",
+      watermarkEnable: "Add text watermark",
+      watermarkText: "Watermark Text",
+      watermarkColor: "Color",
+      watermarkSize: "Size",
+      watermarkOpacity: "Opacity",
+      watermarkAngle: "Angle",
+      watermarkTiled: "Diagonal tiled pattern",
+      pageNumbersTitle: "Page Numbers",
+      pageNumbersEnable: "Add page numbers",
+      position: "Position",
+      formatStyle: "Format",
+      applyStampBtn: "Apply & Download PDF",
+      convertTitle: "Document Converter",
+      sourceLabel: "Source",
+      targetFormat: "Convert To",
+      convertDownload: "Convert & Download",
+      copyOutput: "Copy Text",
+      openDocxHint: "Ready to convert to Word, PDF, Markdown, HTML, or Plain Text.",
+      noPdfLoaded: "Drop or choose a PDF file to start.",
     },
     faq: {
       title: "Frequently Asked Questions",
@@ -780,40 +959,53 @@ export const dictionaries: Record<Locale, Dictionary> = {
       aiDone: "Đã xoá phông nền AI",
       resetDone: "Đã đặt lại về ảnh gốc",
     },
+    suites: {
+      all: "Tất cả",
+      images: "Ảnh",
+      docs: "PDF & Docs",
+    },
     nav: {
       transform: "Biến đổi",
       compress: "Nén ảnh",
       removeBg: "Xoá nền",
       enhance: "Nâng chất lượng",
       extras: "Tiện ích",
+      pdfMerge: "Gộp PDF",
+      pdfOrganize: "Sắp xếp",
+      pdfImage: "PDF ↔ Ảnh",
+      pdfWatermark: "Đóng dấu",
+      docConvert: "Chuyển đổi",
       ready: "Sẵn sàng",
       home: "Trang chủ",
       backHome: "Về trang chủ",
-      replaceImage: "Đổi ảnh",
-      exportBtn: "Xuất ảnh",
+      replaceFile: "Đổi tệp",
+      exportBtn: "Xuất tệp",
       toggleTheme: "Đổi giao diện Sáng / Tối",
       switchLang: "Chuyển ngôn ngữ Anh / Việt",
     },
     dropzone: {
-      badge: "Mã nguồn mở · Riêng tư tuyệt đối · Không cần API Key",
-      title: "Chỉnh sửa ảnh nhanh, đẹp & an toàn ngay trên trình duyệt",
+      badge: "Mã nguồn mở · Không watermark · Miễn phí",
+      title: "Chỉnh sửa ảnh, PDF & tài liệu nhanh gọn ngay trên trình duyệt",
       subtitle:
-        "Sửa kích cỡ, cắt khung mạng xã hội, nén hàng loạt + ZIP, xoá nền AI, nâng chất lượng, đóng dấu watermark & xoá EXIF ngay trên máy bạn.",
-      dropActive: "Thả ảnh vào đây để bắt đầu chỉnh sửa",
-      selectBtn: "Chọn ảnh từ máy",
-      selectBatchBtn: "Chọn nhiều ảnh (hỗ trợ nén hàng loạt)",
+        "Thả bất kỳ ảnh, PDF, Word (.docx), Markdown, HTML, CSV hay JSON nào — Cadre sẽ tự động mở đúng công cụ cho bạn.",
+      dropActive: "Thả tệp vào đây để mở",
+      selectBtn: "Chọn tệp từ máy",
+      selectBatchBtn: "Chọn nhiều tệp",
       pasteHint: "hoặc nhấn Ctrl/⌘ + V để dán ảnh",
-      formatsHint: "Hỗ trợ PNG, JPEG, WebP, AVIF, GIF, SVG",
-      trySample: "Hoặc thử nhanh với ảnh mẫu:",
+      formatsHint: "Ảnh (PNG, JPG, WebP, AVIF) · PDF · DOCX · MD · HTML · CSV · JSON",
+      trySample: "Hoặc thử tệp mẫu:",
       sampleLandscape: "Phong cảnh (1600×1066)",
       samplePortrait: "Poster dọc (1200×1500)",
-      unsupportedFile: "Định dạng tệp chưa được hỗ trợ. Vui lòng chọn một tệp ảnh hợp lệ.",
-      roadmapTitle: "Bộ công cụ 5 trong 1",
-      roadmapSubtitle: "Chọn một công cụ để xem trước, sau đó thả hoặc chọn ảnh để bắt đầu.",
+      samplePdf: "PDF mẫu (3 trang)",
+      sampleDocx: "Word mẫu (.docx)",
+      sampleCsv: "CSV mẫu",
+      unsupportedFile: "Định dạng chưa hỗ trợ. Vui lòng chọn ảnh, PDF, DOCX, MD, HTML, CSV hoặc JSON.",
+      roadmapTitle: "Bộ công cụ 10 trong 1",
+      roadmapSubtitle: "Chọn một công cụ bên dưới rồi thả hoặc chọn tệp để bắt đầu.",
       steps: [
-        "1. Chọn, thả hoặc dán ảnh",
-        "2. Chuyển tự do giữa cả 5 công cụ",
-        "3. Xuất ảnh riêng tư — không upload",
+        "1. Thả ảnh, PDF hoặc tài liệu",
+        "2. Chuyển tự do giữa cả 10 công cụ",
+        "3. Xuất tệp sạch — không watermark",
       ],
       toolHero: {
         transform: {
@@ -833,7 +1025,7 @@ export const dictionaries: Record<Locale, Dictionary> = {
         removeBg: {
           title: "Xoá phông nền & đổi nền chuyên nghiệp",
           subtitle:
-            "Tách nền AI tự động hoặc tách màu nhanh offline kèm ống hút màu, cọ chỉnh viền Erase/Restore và đổ bóng mềm.",
+            "Tách nền AI tự động hoặc tách màu nhanh kèm ống hút màu, cọ chỉnh viền Erase/Restore và đổ bóng mềm.",
           cta: "Chọn ảnh để xoá nền",
           highlights: ["AI tách nền", "Tách màu nhanh", "Cọ chỉnh viền"],
         },
@@ -851,29 +1043,111 @@ export const dictionaries: Record<Locale, Dictionary> = {
           cta: "Chọn ảnh cho tiện ích",
           highlights: ["Đóng dấu Chữ/Logo", "Xoá EXIF/GPS", "Khung macOS"],
         },
+        pdfMerge: {
+          title: "Gộp nhiều file PDF nhanh chóng",
+          subtitle:
+            "Thả nhiều tệp PDF, xem trước trang bìa, đổi thứ tự hoặc đảo ngược và gộp thành một tệp duy nhất.",
+          cta: "Chọn các tệp PDF để gộp",
+          highlights: ["Xem trước bìa", "Sắp xếp thứ tự", "Gộp tức thì"],
+        },
+        pdfOrganize: {
+          title: "Tách, sắp xếp, xoay & xoá trang PDF",
+          subtitle:
+            "Chọn khoảng trang nhanh, xoay từng trang, xoá trang thừa, trích xuất hoặc tách toàn bộ thành file ZIP.",
+          cta: "Chọn tệp PDF để sắp xếp",
+          highlights: ["Chọn dải trang", "Xoay từng trang", "Tách ra ZIP"],
+        },
+        pdfImage: {
+          title: "Chuyển đổi PDF ↔ Ảnh sắc nét",
+          subtitle:
+            "Xuất trang PDF sang PNG, JPEG, WebP (gửi thẳng sang Image Studio), hoặc gộp nhiều ảnh thành file PDF A4/Letter.",
+          cta: "Chọn PDF hoặc nhiều ảnh",
+          highlights: ["Độ nét cao", "Ảnh → PDF", "Tải ZIP"],
+        },
+        pdfWatermark: {
+          title: "Đóng dấu Watermark & đánh số trang PDF",
+          subtitle:
+            "Thêm chữ watermark tiếng Việt Unicode (một vị trí hoặc lặp chéo) và số trang tự động có xem trước trực tiếp.",
+          cta: "Chọn PDF để đóng dấu",
+          highlights: ["Hỗ trợ Tiếng Việt", "Lặp chéo", "Đánh số trang"],
+        },
+        docConvert: {
+          title: "Chuyển đổi Word, PDF, Markdown, HTML & CSV",
+          subtitle:
+            "Chuyển .docx ↔ PDF/HTML/Markdown/TXT, PDF → DOCX/MD/TXT và CSV ↔ JSON với khung xem trước song song.",
+          cta: "Chọn tài liệu để chuyển đổi",
+          highlights: ["DOCX ↔ PDF / MD", "PDF → Word", "CSV ↔ JSON"],
+        },
       },
     },
     roadmap: {
-      transform: {
-        title: "Cắt, Sửa kích cỡ & Xoay",
-        desc: "Preset mạng xã hội, kéo thả 8 góc, khoá tỉ lệ, lật & căn thẳng.",
-      },
-      compress: {
-        title: "Nén & Chuyển định dạng",
-        desc: "Giảm dung lượng WebP, AVIF, JPEG, PNG theo % hoặc KB, nén hàng loạt + ZIP.",
-      },
-      removeBg: {
-        title: "Xoá phông nền AI",
-        desc: "Tách nền AI trong trình duyệt hoặc tách màu tức thì, cọ chỉnh viền & đổi nền.",
-      },
-      enhance: {
-        title: "Tăng chất lượng & Màu",
-        desc: "Tự động cân chỉnh, upscale 2×–4×, bộ lọc màu & thanh so sánh Trước / Sau.",
-      },
-      extras: {
-        title: "Watermark, EXIF & Mockup",
-        desc: "Đóng dấu bản quyền, kiểm tra & xoá metadata/GPS, khung mockup bo góc.",
-      },
+      transform: { title: "Cắt, Sửa kích cỡ & Xoay", desc: "Preset mạng xã hội, kéo thả 8 góc, khoá tỉ lệ, lật & căn thẳng." },
+      compress: { title: "Nén & Chuyển định dạng", desc: "Giảm dung lượng WebP, AVIF, JPEG, PNG theo % hoặc KB, nén hàng loạt + ZIP." },
+      removeBg: { title: "Xoá phông nền AI", desc: "Tách nền AI hoặc tách màu nhanh, cọ chỉnh viền & đổi nền." },
+      enhance: { title: "Tăng chất lượng & Màu", desc: "Tự động cân chỉnh, upscale 2×–4×, bộ lọc màu & Trước / Sau." },
+      extras: { title: "Watermark, EXIF & Mockup", desc: "Đóng dấu bản quyền, xoá metadata/GPS, khung mockup macOS." },
+      pdfMerge: { title: "Gộp PDF", desc: "Ghép nhiều file PDF kèm ảnh bìa, đổi thứ tự & đảo chiều." },
+      pdfOrganize: { title: "Tách & Sắp xếp PDF", desc: "Đảo trang, xoay, xoá, trích xuất hoặc tách ra tệp ZIP." },
+      pdfImage: { title: "PDF ↔ Ảnh", desc: "Chuyển trang PDF sang PNG/JPG/WebP hoặc gộp ảnh thành PDF." },
+      pdfWatermark: { title: "Đóng dấu & Số trang PDF", desc: "Watermark Unicode lặp chéo & đánh số trang tự động." },
+      docConvert: { title: "Chuyển đổi Tài liệu", desc: "Chuyển DOCX, PDF, Markdown, HTML, TXT, CSV & JSON." },
+    },
+    docs: {
+      pages: "trang",
+      addPdfs: "Thêm PDF",
+      addImages: "Thêm ảnh",
+      mergeTitle: "Danh sách PDF",
+      mergeBtn: "Gộp & Tải PDF",
+      merging: "Đang gộp...",
+      reverseOrder: "Đảo thứ tự",
+      openInOrganize: "Mở sang Sắp xếp",
+      organizeTitle: "Công cụ trang",
+      rangePlaceholder: "VD: 1-3, 5",
+      applyRange: "Chọn",
+      selectAll: "Tất cả",
+      selectOdd: "Trang lẻ",
+      selectEven: "Trang chẵn",
+      clearSelection: "Bỏ chọn",
+      saveOrganized: "Lưu PDF đã sắp xếp",
+      extractSelected: "Trích xuất trang chọn",
+      splitAllZip: "Tách tất cả (.ZIP)",
+      rotateLeft: "Xoay -90°",
+      rotateRight: "Xoay +90°",
+      deletePage: "Xoá",
+      moveUp: "Lên",
+      moveDown: "Xuống",
+      pdfToImgTab: "PDF → Ảnh",
+      imgToPdfTab: "Ảnh → PDF",
+      scaleLabel: "Độ phân giải",
+      exportPage: "Tải trang",
+      editInImageStudio: "Sửa trong Image Studio",
+      downloadAllZip: "Tải tất cả (.ZIP)",
+      pageSize: "Khổ giấy",
+      orientation: "Hướng giấy",
+      portrait: "Dọc",
+      landscape: "Ngang",
+      marginLabel: "Lề",
+      createPdf: "Tạo & Tải PDF",
+      watermarkTitle: "Watermark",
+      watermarkEnable: "Thêm chữ watermark",
+      watermarkText: "Nội dung watermark",
+      watermarkColor: "Màu chữ",
+      watermarkSize: "Cỡ chữ",
+      watermarkOpacity: "Độ mờ",
+      watermarkAngle: "Góc xoay",
+      watermarkTiled: "Lặp chéo toàn trang",
+      pageNumbersTitle: "Số trang",
+      pageNumbersEnable: "Đánh số trang tự động",
+      position: "Vị trí",
+      formatStyle: "Kiểu hiển thị",
+      applyStampBtn: "Áp dụng & Tải PDF",
+      convertTitle: "Chuyển đổi tài liệu",
+      sourceLabel: "Tệp nguồn",
+      targetFormat: "Chuyển sang",
+      convertDownload: "Chuyển đổi & Tải xuống",
+      copyOutput: "Sao chép chữ",
+      openDocxHint: "Sẵn sàng chuyển sang Word, PDF, Markdown, HTML hoặc Văn bản thuần.",
+      noPdfLoaded: "Thả hoặc chọn một tệp PDF để bắt đầu.",
     },
     faq: {
       title: "Câu hỏi thường gặp",
