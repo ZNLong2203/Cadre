@@ -20,6 +20,7 @@ import {
   WandSparkles,
 } from "lucide-react";
 import { useLocale } from "@/components/providers/locale-provider";
+import { useStudioSession } from "@/components/providers/studio-session-provider";
 import { BeforeAfterSlider } from "@/components/studio/before-after-slider";
 import {
   buildCompressedFilename,
@@ -80,6 +81,7 @@ export const CompressWorkspace = forwardRef<
   ref
 ) {
   const { t } = useLocale();
+  const { registerExport } = useStudioSession();
   const [avifSupported, setAvifSupported] = useState(false);
   const [options, setOptions] = useState<CompressOptions>({
     format: "image/webp",
@@ -405,6 +407,17 @@ export const CompressWorkspace = forwardRef<
     }),
     [queue.length, handleDownloadZip, activeItem, downloadSingle]
   );
+
+  useEffect(() => {
+    registerExport(() => {
+      if (queue.length > 1) {
+        void handleDownloadZip();
+      } else if (activeItem?.compressedBlob) {
+        downloadSingle(activeItem);
+      }
+    });
+    return () => registerExport(null);
+  }, [queue.length, handleDownloadZip, activeItem, downloadSingle, registerExport]);
 
   const formatButtons: Array<{ value: OutputFormat; label: string }> = [
     { value: "image/webp", label: "WebP" },

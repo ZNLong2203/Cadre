@@ -14,7 +14,8 @@ import {
   Loader2,
 } from "lucide-react";
 import { useLocale } from "@/components/providers/locale-provider";
-import { stampPdfBuffer } from "@/lib/doc-engine/pdf-core";
+import { useStudioSession } from "@/components/providers/studio-session-provider";
+import { EncryptedPdfError, stampPdfBuffer } from "@/lib/doc-engine/pdf-core";
 import {
   renderPdfThumbnails,
   renderWatermarkOverlayPng,
@@ -40,6 +41,7 @@ export const PdfWatermarkWorkspace = forwardRef<
   PdfWatermarkWorkspaceProps
 >(function PdfWatermarkWorkspace({ file, onExportingChange, onNotify }, ref) {
   const { t } = useLocale();
+  const { registerExport } = useStudioSession();
   const [config, setConfig] = useState<PdfWatermarkConfig>({
     ...DEFAULT_PDF_WATERMARK_CONFIG,
   });
@@ -49,18 +51,19 @@ export const PdfWatermarkWorkspace = forwardRef<
   const [isExporting, setIsExporting] = useState(false);
 
   useEffect(() => {
-    let cancelled = false;
+    const controller = new AbortController();
     setLoading(true);
     setCurrentPage(0);
-    renderPdfThumbnails(file, 520)
+    renderPdfThumbnails(file, 520, undefined, controller.signal)
       .then((res) => {
-        if (!cancelled) setThumbs(res);
+        if (!controller.signal.aborted) setThumbs(res);
       })
+      .catch(() => {})
       .finally(() => {
-        if (!cancelled) setLoading(false);
+        if (!controller.signal.aborted) setLoading(false);
       });
     return () => {
-      cancelled = true;
+      controller.abort();
     };
   }, [file]);
 
@@ -68,14 +71,10 @@ export const PdfWatermarkWorkspace = forwardRef<
     setIsExporting(true);
     onExportingChange?.(true);
     try {
-      const refW = thumbs[0]?.width ?? 595;
-      const refH = thumbs[0]?.height ?? 842;
-      const wmPng = config.enabled
-        ? await renderWatermarkOverlayPng(refW * 2, refH * 2, config)
-        : null;
-
       const bytes = await stampPdfBuffer(await file.arrayBuffer(), {
-        watermarkPngBytes: wmPng,
+        getWatermarkPngBytes: config.enabled
+          ? (w, h) => renderWatermarkOverlayPng(w * 2, h * 2, config)
+          : undefined,
         watermarkOpacity: 1, // opacity already baked into canvas PNG
         pageNumbers: config.pageNumbers,
         pageNumberPosition: config.pageNumberPosition,
@@ -92,13 +91,16 @@ export const PdfWatermarkWorkspace = forwardRef<
       a.remove();
       window.setTimeout(() => URL.revokeObjectURL(url), 1000);
       onNotify?.(t.toast.downloaded, "success");
-    } catch {
-      onNotify?.(t.common.exportFailed, "error");
+    } catch (err) {
+      onNotify?.(
+        err instanceof EncryptedPdfError ? t.docs.encryptedPdfError : t.common.exportFailed,
+        "error"
+      );
     } finally {
       setIsExporting(false);
       onExportingChange?.(false);
     }
-  }, [thumbs, config, file, onExportingChange, onNotify, t.toast.downloaded, t.common.exportFailed]);
+  }, [config, file, onExportingChange, onNotify, t.toast.downloaded, t.docs.encryptedPdfError, t.common.exportFailed]);
 
   useImperativeHandle(
     ref,
@@ -107,6 +109,11 @@ export const PdfWatermarkWorkspace = forwardRef<
     }),
     [handleApply]
   );
+
+  useEffect(() => {
+    registerExport(() => void handleApply());
+    return () => registerExport(null);
+  }, [handleApply, registerExport]);
 
   const activeThumb = thumbs[currentPage];
   const sampleLabel =

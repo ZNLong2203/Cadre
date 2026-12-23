@@ -136,8 +136,9 @@ Open [http://localhost:3000](http://localhost:3000).
 
 [![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2FZNLong2203%2FCadre)
 
-Optional environment variable:
+Optional environment variables:
 - `NEXT_PUBLIC_SITE_URL` — Custom domain used for canonical URLs, `sitemap.xml`, `robots.txt`, and OpenGraph metadata.
+- `GEMINI_API_KEY` — Enables optional server-side **Smart AI Convert & OCR** (`gemini-2.5-flash`) inside `/docs/convert` for scanned PDFs, complex tables, and multi-column layouts. See [.env.example](./.env.example).
 
 ---
 
@@ -147,8 +148,8 @@ Optional environment variable:
 - **Language**: TypeScript (`strict`)
 - **Styling**: Tailwind CSS v4, `lucide-react`, `next-themes`
 - **Image Engines**: Canvas API, `@imgly/background-removal`, `jszip`
-- **PDF & Docs Engines**: `pdf-lib`, `pdfjs-dist`, `mammoth`, `docx`
-- **Testing**: Vitest, `jsdom`, `@testing-library/react` (9 suites, 57 tests)
+- **PDF & Docs Engines**: `pdf-lib`, `pdfjs-dist`, `docx-preview`, `mammoth`, `docx`, `marked`, `turndown`, `dompurify`, `tesseract.js` (offline VN/EN OCR), `@google/genai` (optional Gemini 2.5 Flash AI Convert)
+- **Testing**: Vitest, `jsdom`, `@testing-library/react`
 
 ## License
 

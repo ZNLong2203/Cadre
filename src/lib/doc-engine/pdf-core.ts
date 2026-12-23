@@ -37,6 +37,23 @@ export function parsePageRange(input: string, totalPages: number): number[] {
   return Array.from(result).sort((a, b) => a - b);
 }
 
+export class EncryptedPdfError extends Error {
+  constructor() {
+    super("PDF_ENCRYPTED");
+    this.name = "EncryptedPdfError";
+  }
+}
+
+async function loadEditablePdf(
+  bytes: ArrayBuffer | Uint8Array
+): Promise<PDFDocument> {
+  const doc = await PDFDocument.load(bytes, { ignoreEncryption: true });
+  if (doc.isEncrypted) {
+    throw new EncryptedPdfError();
+  }
+  return doc;
+}
+
 export async function getPdfPageCount(
   bytes: ArrayBuffer | Uint8Array
 ): Promise<number> {
@@ -49,7 +66,7 @@ export async function mergePdfBuffers(
 ): Promise<Uint8Array> {
   const merged = await PDFDocument.create();
   for (const buf of buffers) {
-    const src = await PDFDocument.load(buf, { ignoreEncryption: true });
+    const src = await loadEditablePdf(buf);
     const copied = await merged.copyPages(src, src.getPageIndices());
     for (const page of copied) {
       merged.addPage(page);
@@ -62,7 +79,7 @@ export async function organizePdfBuffer(
   buffer: ArrayBuffer | Uint8Array,
   pages: Array<{ sourceIndex: number; rotation: 0 | 90 | 180 | 270 }>
 ): Promise<Uint8Array> {
-  const src = await PDFDocument.load(buffer, { ignoreEncryption: true });
+  const src = await loadEditablePdf(buffer);
   const total = src.getPageCount();
   const out = await PDFDocument.create();
 
@@ -81,7 +98,7 @@ export async function organizePdfBuffer(
 export async function splitPdfToSinglePages(
   buffer: ArrayBuffer | Uint8Array
 ): Promise<Array<{ pageNumber: number; bytes: Uint8Array }>> {
-  const src = await PDFDocument.load(buffer, { ignoreEncryption: true });
+  const src = await loadEditablePdf(buffer);
   const count = src.getPageCount();
   const results: Array<{ pageNumber: number; bytes: Uint8Array }> = [];
 
@@ -165,20 +182,23 @@ export async function stampPdfBuffer(
   buffer: ArrayBuffer | Uint8Array,
   options: {
     watermarkPngBytes?: Uint8Array | null;
+    getWatermarkPngBytes?: (widthPt: number, heightPt: number) => Promise<Uint8Array | null>;
     watermarkOpacity?: number;
     pageNumbers: boolean;
     pageNumberPosition: PdfPageNumberPosition;
     pageNumberFormat: PdfPageNumberFormat;
   }
 ): Promise<Uint8Array> {
-  const doc = await PDFDocument.load(buffer, { ignoreEncryption: true });
+  const doc = await loadEditablePdf(buffer);
   const pages = doc.getPages();
   const total = pages.length;
 
-  const wmImage =
+  const staticWmImage =
     options.watermarkPngBytes && options.watermarkPngBytes.byteLength > 0
       ? await doc.embedPng(options.watermarkPngBytes)
       : null;
+
+  const dynamicWmCache = new Map<string, Awaited<ReturnType<typeof doc.embedPng>> | null>();
 
   const font = options.pageNumbers
     ? await doc.embedFont(StandardFonts.Helvetica)
@@ -187,6 +207,19 @@ export async function stampPdfBuffer(
   for (let i = 0; i < total; i++) {
     const page = pages[i];
     const { width, height } = page.getSize();
+
+    let wmImage = staticWmImage;
+    if (!wmImage && options.getWatermarkPngBytes) {
+      const key = `${Math.round(width)}x${Math.round(height)}`;
+      if (dynamicWmCache.has(key)) {
+        wmImage = dynamicWmCache.get(key) ?? null;
+      } else {
+        const bytes = await options.getWatermarkPngBytes(width, height);
+        const embedded = bytes && bytes.byteLength > 0 ? await doc.embedPng(bytes) : null;
+        dynamicWmCache.set(key, embedded);
+        wmImage = embedded;
+      }
+    }
 
     if (wmImage) {
       page.drawImage(wmImage, {

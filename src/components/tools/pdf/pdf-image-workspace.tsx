@@ -19,6 +19,7 @@ import {
   WandSparkles,
 } from "lucide-react";
 import { useLocale } from "@/components/providers/locale-provider";
+import { useStudioSession } from "@/components/providers/studio-session-provider";
 import { imagesToPdfBytes } from "@/lib/doc-engine/pdf-core";
 import {
   renderAllPdfPagesToBlobs,
@@ -59,6 +60,7 @@ export const PdfImageWorkspace = forwardRef<
   ref
 ) {
   const { t } = useLocale();
+  const { registerExport } = useStudioSession();
   const [tab, setTab] = useState<"pdf-to-img" | "img-to-pdf">(
     pdfFile ? "pdf-to-img" : "img-to-pdf"
   );
@@ -217,6 +219,14 @@ export const PdfImageWorkspace = forwardRef<
     }),
     [tab, handleDownloadAllZip, handleCreatePdfFromImages]
   );
+
+  useEffect(() => {
+    registerExport(() => {
+      if (tab === "pdf-to-img") void handleDownloadAllZip();
+      else void handleCreatePdfFromImages();
+    });
+    return () => registerExport(null);
+  }, [tab, handleDownloadAllZip, handleCreatePdfFromImages, registerExport]);
 
   return (
     <main className="flex min-h-0 flex-1 flex-col lg:flex-row">

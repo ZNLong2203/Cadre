@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  EncryptedPdfError,
   generateSamplePdfBytes,
   getPdfPageCount,
   imagesToPdfBytes,
@@ -73,5 +74,31 @@ describe("pdf-core operations", () => {
     });
     expect(await getPdfPageCount(stamped)).toBe(2);
     expect(stamped.byteLength).toBeGreaterThan(imgPdf.byteLength);
+  });
+
+  it("supports per-page dynamic watermark callback caching and exposes EncryptedPdfError", async () => {
+    const imgPdf = await imagesToPdfBytes(
+      [
+        { bytes: ONE_BY_ONE_PNG, mimeType: "image/png" },
+        { bytes: ONE_BY_ONE_PNG, mimeType: "image/png" },
+      ],
+      { pageSize: "a4", orientation: "portrait", marginPt: 20 }
+    );
+    let calls = 0;
+    const stamped = await stampPdfBuffer(imgPdf, {
+      getWatermarkPngBytes: async () => {
+        calls += 1;
+        return ONE_BY_ONE_PNG;
+      },
+      pageNumbers: false,
+      pageNumberPosition: "bottom-center",
+      pageNumberFormat: "slash",
+    });
+    expect(await getPdfPageCount(stamped)).toBe(2);
+    expect(calls).toBe(1); // cached across identical page sizes
+
+    const err = new EncryptedPdfError();
+    expect(err.name).toBe("EncryptedPdfError");
+    expect(err.message).toBe("PDF_ENCRYPTED");
   });
 });

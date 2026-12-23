@@ -1,12 +1,37 @@
+import DOMPurify from "dompurify";
 import {
+  BorderStyle,
   Document,
   HeadingLevel,
   Packer,
   PageBreak,
   Paragraph,
+  ShadingType,
+  Table,
+  TableCell,
+  TableRow,
   TextRun,
+  WidthType,
 } from "docx";
+import { marked } from "marked";
 import { PDFDocument } from "pdf-lib";
+import TurndownService from "turndown";
+import { gfm } from "turndown-plugin-gfm";
+
+function regexSanitizeHtml(html: string): string {
+  return html
+    .replace(/<script[\s\S]*?<\/script>/gi, "")
+    .replace(/<style[\s\S]*?<\/style>/gi, "")
+    .replace(/<iframe[\s\S]*?<\/iframe>/gi, "")
+    .replace(/<object[\s\S]*?<\/object>/gi, "")
+    .replace(/<embed\b[^>]*\/?>/gi, "")
+    .replace(/\son\w+\s*=\s*"[^"]*"/gi, "")
+    .replace(/\son\w+\s*=\s*'[^']*'/gi, "")
+    .replace(/\son\w+\s*=\s*[^\s>]+/gi, "")
+    .replace(/(href|src)\s*=\s*"\s*javascript:[^"]*"/gi, '$1="#"')
+    .replace(/(href|src)\s*=\s*'\s*javascript:[^']*'/gi, "$1='#'")
+    .replace(/(href|src)\s*=\s*javascript:[^\s>]+/gi, '$1="#"');
+}
 
 function escapeHtml(text: string): string {
   return text
@@ -16,88 +41,49 @@ function escapeHtml(text: string): string {
     .replaceAll('"', "&quot;");
 }
 
-function formatInlineMarkdown(text: string): string {
-  let s = escapeHtml(text);
-  s = s.replace(/`([^`]+)`/g, "<code>$1</code>");
-  s = s.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
-  s = s.replace(/\*([^*]+)\*/g, "<em>$1</em>");
-  s = s.replace(
-    /\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g,
-    '<a href="$2" target="_blank" rel="noreferrer">$1</a>'
-  );
-  return s;
+/**
+ * Uses DOMPurify in browsers for industry-standard XSS protection,
+ * with a deterministic regex sanitizer fallback for Node/SSR environments.
+ */
+export function sanitizePreviewHtml(html: string): string {
+  const preCleaned = regexSanitizeHtml(html);
+  if (typeof window !== "undefined" && typeof DOMPurify?.sanitize === "function") {
+    return DOMPurify.sanitize(preCleaned, {
+      FORBID_TAGS: ["script", "style", "iframe", "object", "embed"],
+      FORBID_ATTR: ["onerror", "onload", "onclick", "onmouseover"],
+    });
+  }
+  return preCleaned;
+}
+
+function getTurndown(): TurndownService {
+  const service = new TurndownService({
+    headingStyle: "atx",
+    bulletListMarker: "-",
+    codeBlockStyle: "fenced",
+    emDelimiter: "*",
+    strongDelimiter: "**",
+  });
+  service.use(gfm);
+  service.remove(["script", "style"]);
+  return service;
 }
 
 export function markdownToHtml(markdown: string): string {
-  const lines = markdown.replace(/\r\n/g, "\n").split("\n");
-  const out: string[] = [];
-  let inList = false;
-  let inCode = false;
-  let codeLines: string[] = [];
-
-  const closeList = () => {
-    if (inList) {
-      out.push("</ul>");
-      inList = false;
-    }
-  };
-
-  for (const rawLine of lines) {
-    if (rawLine.trim().startsWith("```")) {
-      closeList();
-      if (inCode) {
-        out.push(`<pre><code>${escapeHtml(codeLines.join("\n"))}</code></pre>`);
-        codeLines = [];
-        inCode = false;
-      } else {
-        inCode = true;
-      }
-      continue;
-    }
-    if (inCode) {
-      codeLines.push(rawLine);
-      continue;
-    }
-
-    const line = rawLine.trim();
-    if (!line) {
-      closeList();
-      continue;
-    }
-
-    if (line.startsWith("### ")) {
-      closeList();
-      out.push(`<h3>${formatInlineMarkdown(line.slice(4))}</h3>`);
-    } else if (line.startsWith("## ")) {
-      closeList();
-      out.push(`<h2>${formatInlineMarkdown(line.slice(3))}</h2>`);
-    } else if (line.startsWith("# ")) {
-      closeList();
-      out.push(`<h1>${formatInlineMarkdown(line.slice(2))}</h1>`);
-    } else if (line.startsWith("> ")) {
-      closeList();
-      out.push(`<blockquote>${formatInlineMarkdown(line.slice(2))}</blockquote>`);
-    } else if (/^[-*]\s+/.test(line)) {
-      if (!inList) {
-        out.push("<ul>");
-        inList = true;
-      }
-      out.push(`<li>${formatInlineMarkdown(line.replace(/^[-*]\s+/, ""))}</li>`);
-    } else {
-      closeList();
-      out.push(`<p>${formatInlineMarkdown(line)}</p>`);
-    }
-  }
-
-  closeList();
-  if (inCode && codeLines.length > 0) {
-    out.push(`<pre><code>${escapeHtml(codeLines.join("\n"))}</code></pre>`);
-  }
-
-  return out.join("\n");
+  // Escape raw HTML blocks so <script>alert(1)</script> inside Markdown stays inert text
+  const safeInput = markdown.replace(
+    /<(\/?(?:script|style|iframe|object|embed)\b[^>]*)>/gi,
+    (_, inner: string) => escapeHtml(`<${inner}>`)
+  );
+  const parsed = marked.parse(safeInput, {
+    gfm: true,
+    breaks: false,
+    async: false,
+  });
+  return sanitizePreviewHtml(typeof parsed === "string" ? parsed : "");
 }
 
-export function htmlToMarkdown(html: string): string {
+function regexHtmlToMarkdown(html: string): string {
   let md = html
     .replace(/\r\n/g, "\n")
     .replace(/<script[\s\S]*?<\/script>/gi, "")
@@ -131,38 +117,37 @@ export function htmlToMarkdown(html: string): string {
   return md;
 }
 
+export function htmlToMarkdown(html: string): string {
+  const cleaned = regexSanitizeHtml(html);
+  try {
+    const td = getTurndown();
+    return td
+      .turndown(cleaned)
+      .replace(/^(\s*[-*])\s{2,}/gm, "$1 ")
+      .replace(/\n{3,}/g, "\n\n")
+      .trim();
+  } catch {
+    return regexHtmlToMarkdown(cleaned);
+  }
+}
+
 export function htmlToPlainText(html: string): string {
   return htmlToMarkdown(html)
     .replace(/^#{1,6}\s+/gm, "")
     .replace(/^>\s+/gm, "")
+    .replace(/^\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)+\|?$/gm, "")
+    .replace(/\|/g, "  ")
     .replace(/\*\*([^*]+)\*\*/g, "$1")
     .replace(/\*([^*]+)\*/g, "$1")
     .replace(/`([^`]+)`/g, "$1")
     .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
+    .replace(/[ \t]+\n/g, "\n")
+    .replace(/\n{3,}/g, "\n\n")
     .trim();
 }
 
 export function markdownToPlainText(markdown: string): string {
   return htmlToPlainText(markdownToHtml(markdown));
-}
-
-/**
- * Strips executable elements, inline event handlers, and javascript: URIs
- * so uploaded HTML / DOCX fragments can be previewed safely inside the studio.
- */
-export function sanitizePreviewHtml(html: string): string {
-  return html
-    .replace(/<script[\s\S]*?<\/script>/gi, "")
-    .replace(/<style[\s\S]*?<\/style>/gi, "")
-    .replace(/<iframe[\s\S]*?<\/iframe>/gi, "")
-    .replace(/<object[\s\S]*?<\/object>/gi, "")
-    .replace(/<embed\b[^>]*\/?>/gi, "")
-    .replace(/\son\w+\s*=\s*"[^"]*"/gi, "")
-    .replace(/\son\w+\s*=\s*'[^']*'/gi, "")
-    .replace(/\son\w+\s*=\s*[^\s>]+/gi, "")
-    .replace(/(href|src)\s*=\s*"\s*javascript:[^"]*"/gi, '$1="#"')
-    .replace(/(href|src)\s*=\s*'\s*javascript:[^']*'/gi, "$1='#'")
-    .replace(/(href|src)\s*=\s*javascript:[^\s>]+/gi, '$1="#"');
 }
 
 /**
@@ -307,13 +292,56 @@ export function parseInlineMarkdownRuns(line: string): InlineDocRun[] {
   return runs.length > 0 ? runs : [{ text: line }];
 }
 
-function toDocxTextRuns(line: string, baseSize = 22, color = "18181B"): TextRun[] {
+function isTableRowLine(line: string): boolean {
+  return line.includes("|") && line.replace(/\|/g, "").trim().length > 0;
+}
+
+function isTableSeparatorLine(line: string): boolean {
+  const cleaned = line.trim().replace(/^\|/, "").replace(/\|$/, "");
+  const parts = cleaned.split("|").map((p) => p.trim());
+  return parts.length >= 1 && parts.every((p) => /^:?-{3,}:?$/.test(p));
+}
+
+function splitTableRowCells(line: string): string[] {
+  const trimmed = line.trim().replace(/^\|/, "").replace(/\|$/, "");
+  return trimmed.split("|").map((c) => c.trim());
+}
+
+function parseGfmTableBlock(
+  lines: string[],
+  startIndex: number
+): { headers: string[]; rows: string[][]; nextIndex: number } | null {
+  const headerLine = lines[startIndex]?.trim() ?? "";
+  const sepLine = lines[startIndex + 1]?.trim() ?? "";
+  if (!isTableRowLine(headerLine) || !isTableSeparatorLine(sepLine)) {
+    return null;
+  }
+  const headers = splitTableRowCells(headerLine);
+  const rows: string[][] = [];
+  let idx = startIndex + 2;
+  while (idx < lines.length) {
+    const rowLine = lines[idx].trim();
+    if (!rowLine || !isTableRowLine(rowLine)) break;
+    const cells = splitTableRowCells(rowLine);
+    while (cells.length < headers.length) cells.push("");
+    rows.push(cells.slice(0, headers.length));
+    idx += 1;
+  }
+  return { headers, rows, nextIndex: idx };
+}
+
+function toDocxTextRuns(
+  line: string,
+  baseSize = 22,
+  color = "18181B",
+  forceBold = false
+): TextRun[] {
   return parseInlineMarkdownRuns(line).map(
     (run) =>
       new TextRun({
         text: run.text,
         size: run.code ? baseSize - 2 : baseSize,
-        bold: run.bold,
+        bold: forceBold || run.bold,
         italics: run.italics,
         color,
         font: run.code ? "Courier New" : "Calibri",
@@ -321,15 +349,71 @@ function toDocxTextRuns(line: string, baseSize = 22, color = "18181B"): TextRun[
   );
 }
 
+const TABLE_CELL_BORDER = {
+  top: { style: BorderStyle.SINGLE, size: 4, color: "D4D4D8" },
+  bottom: { style: BorderStyle.SINGLE, size: 4, color: "D4D4D8" },
+  left: { style: BorderStyle.SINGLE, size: 4, color: "D4D4D8" },
+  right: { style: BorderStyle.SINGLE, size: 4, color: "D4D4D8" },
+};
+
 export async function buildDocxFromMarkdown(
   markdown: string,
   title?: string
 ): Promise<Uint8Array> {
   const lines = markdown.replace(/\r\n/g, "\n").split("\n");
-  const children: Paragraph[] = [];
+  const children: Array<Paragraph | Table> = [];
 
-  for (const raw of lines) {
-    const line = raw.trim();
+  for (let i = 0; i < lines.length; i++) {
+    const tableBlock = parseGfmTableBlock(lines, i);
+    if (tableBlock) {
+      const colPct = Math.max(10, Math.floor(100 / Math.max(1, tableBlock.headers.length)));
+      const tableRows: TableRow[] = [
+        new TableRow({
+          tableHeader: true,
+          children: tableBlock.headers.map(
+            (h) =>
+              new TableCell({
+                width: { size: colPct, type: WidthType.PERCENTAGE },
+                borders: TABLE_CELL_BORDER,
+                shading: { type: ShadingType.CLEAR, fill: "F4F4F5" },
+                children: [
+                  new Paragraph({
+                    children: toDocxTextRuns(h, 20, "09090B", true),
+                  }),
+                ],
+              })
+          ),
+        }),
+        ...tableBlock.rows.map(
+          (row) =>
+            new TableRow({
+              children: row.map(
+                (cell) =>
+                  new TableCell({
+                    width: { size: colPct, type: WidthType.PERCENTAGE },
+                    borders: TABLE_CELL_BORDER,
+                    children: [
+                      new Paragraph({
+                        children: toDocxTextRuns(cell, 20, "18181B"),
+                      }),
+                    ],
+                  })
+              ),
+            })
+        ),
+      ];
+      children.push(
+        new Table({
+          width: { size: 100, type: WidthType.PERCENTAGE },
+          rows: tableRows,
+        })
+      );
+      children.push(new Paragraph({ text: "" }));
+      i = tableBlock.nextIndex - 1;
+      continue;
+    }
+
+    const line = lines[i].trim();
     if (!line) {
       children.push(new Paragraph({ text: "" }));
       continue;
@@ -403,6 +487,8 @@ export async function buildDocxFromPdfPages(
               text: line,
               size: lIdx === 0 ? 24 : 22,
               bold: lIdx === 0,
+              color: lIdx === 0 ? "09090B" : "18181B",
+              font: "Calibri",
             }),
           ],
         })
@@ -419,8 +505,8 @@ export async function buildDocxFromPdfPages(
 }
 
 /**
- * Renders paginated document text onto crisp 2× A4 canvas pages embedded into PDF
- * so Vietnamese diacritics and all Unicode scripts export cleanly without font errors.
+ * Renders paginated document text & GFM tables onto crisp 2× A4 canvas pages embedded into PDF
+ * so Vietnamese diacritics, tables, and Unicode scripts export cleanly without font errors.
  */
 export async function renderDocumentTextToPdfBytes(
   title: string,
@@ -488,67 +574,106 @@ export async function renderDocumentTextToPdfBytes(
     }
   };
 
-  const drawLineWithCharFallback = async (
-    textToDraw: string,
+  const wrapTextLines = (raw: string, font: string, availW: number): string[] => {
+    if (!ctx) return [raw];
+    ctx.font = font;
+    const words = raw.split(/\s+/);
+    const out: string[] = [];
+    let current = "";
+    for (const word of words) {
+      const candidate = current ? `${current} ${word}` : word;
+      if (ctx.measureText(candidate).width <= availW) {
+        current = candidate;
+        continue;
+      }
+      if (current) out.push(current);
+      if (ctx.measureText(word).width > availW) {
+        let chunk = "";
+        for (const ch of word) {
+          if (ctx.measureText(chunk + ch).width > availW && chunk) {
+            out.push(chunk);
+            chunk = ch;
+          } else {
+            chunk += ch;
+          }
+        }
+        current = chunk;
+      } else {
+        current = word;
+      }
+    }
+    if (current) out.push(current);
+    return out.length > 0 ? out : [""];
+  };
+
+  const drawWrapped = async (
+    rawText: string,
     x: number,
     availW: number,
     font: string,
     color: string,
     stepY: number
   ) => {
-    if (!ctx) return;
-    ctx.font = font;
-    ctx.fillStyle = color;
-    const words = textToDraw.split(/\s+/);
-    let line = "";
-
-    const flushLine = async () => {
-      if (!line || !ctx) return;
+    const lines = wrapTextLines(rawText, font, availW);
+    for (const line of lines) {
       await ensureSpace(stepY);
-      ctx.font = font;
-      ctx.fillStyle = color;
-      ctx.fillText(line, x, y);
+      if (ctx) {
+        ctx.font = font;
+        ctx.fillStyle = color;
+        ctx.fillText(line, x, y);
+      }
       y += stepY;
-      line = "";
-    };
-
-    for (const word of words) {
-      const candidate = line ? `${line} ${word}` : word;
-      if (ctx.measureText(candidate).width <= availW) {
-        line = candidate;
-        continue;
-      }
-      if (line) {
-        await flushLine();
-      }
-      // Character-level wrap for very long unbroken URLs/tokens
-      if (ctx.measureText(word).width > availW) {
-        let chunk = "";
-        for (const ch of word) {
-          if (ctx.measureText(chunk + ch).width > availW && chunk) {
-            line = chunk;
-            await flushLine();
-            chunk = ch;
-          } else {
-            chunk += ch;
-          }
-        }
-        line = chunk;
-      } else {
-        line = word;
-      }
     }
-    await flushLine();
   };
 
-  const drawWrapped = async (rawText: string, font: string, color: string, stepY: number) => {
-    await drawLineWithCharFallback(rawText, padX, maxTextW, font, color, stepY);
+  const drawTableRow = async (cells: string[], isHeader: boolean) => {
+    const colCount = Math.max(1, cells.length);
+    const colW = maxTextW / colCount;
+    const cellPadX = 14;
+    const cellPadY = 12;
+    const cellFont = isHeader
+      ? "600 21px Inter, system-ui, -apple-system, sans-serif"
+      : "400 21px Inter, system-ui, -apple-system, sans-serif";
+    const rowLineH = 29;
+
+    const wrappedCols = cells.map((c) =>
+      wrapTextLines(
+        c.replace(/\*\*([^*]+)\*\*/g, "$1").replace(/\*([^*]+)\*/g, "$1"),
+        cellFont,
+        Math.max(20, colW - cellPadX * 2)
+      )
+    );
+    const maxLines = Math.max(1, ...wrappedCols.map((w) => w.length));
+    const rowH = maxLines * rowLineH + cellPadY * 2;
+
+    await ensureSpace(rowH + 4);
+    const topY = y - 24;
+    if (ctx) {
+      if (isHeader) {
+        ctx.fillStyle = "#f4f4f5";
+        ctx.fillRect(padX, topY, maxTextW, rowH);
+      }
+      ctx.strokeStyle = "#d4d4d8";
+      ctx.lineWidth = 1.5;
+      for (let col = 0; col < colCount; col++) {
+        const cx = padX + col * colW;
+        ctx.strokeRect(cx, topY, colW, rowH);
+        ctx.font = cellFont;
+        ctx.fillStyle = isHeader ? "#09090b" : "#18181b";
+        wrappedCols[col].forEach((ln, li) => {
+          ctx?.fillText(ln, cx + cellPadX, topY + cellPadY + 21 + li * rowLineH);
+        });
+      }
+    }
+    y = topY + rowH + 24;
   };
 
   const firstNonEmpty = paragraphs.find((line) => line.trim().length > 0)?.trim() ?? "";
   if (title.trim() && !firstNonEmpty.startsWith("# ")) {
     await drawWrapped(
       title.trim(),
+      padX,
+      maxTextW,
       "700 40px Inter, system-ui, -apple-system, sans-serif",
       "#09090b",
       54
@@ -556,8 +681,20 @@ export async function renderDocumentTextToPdfBytes(
     y += 16;
   }
 
-  for (const para of paragraphs) {
-    const trimmed = para.trim();
+  for (let i = 0; i < paragraphs.length; i++) {
+    const tableBlock = parseGfmTableBlock(paragraphs, i);
+    if (tableBlock) {
+      y += 10;
+      await drawTableRow(tableBlock.headers, true);
+      for (const row of tableBlock.rows) {
+        await drawTableRow(row, false);
+      }
+      y += 10;
+      i = tableBlock.nextIndex - 1;
+      continue;
+    }
+
+    const trimmed = paragraphs[i].trim();
     if (!trimmed) {
       y += Math.round(lineH * 0.65);
       continue;
@@ -566,6 +703,8 @@ export async function renderDocumentTextToPdfBytes(
       y += 10;
       await drawWrapped(
         trimmed.slice(2),
+        padX,
+        maxTextW,
         "700 36px Inter, system-ui, -apple-system, sans-serif",
         "#09090b",
         48
@@ -574,6 +713,8 @@ export async function renderDocumentTextToPdfBytes(
       y += 8;
       await drawWrapped(
         trimmed.slice(3),
+        padX,
+        maxTextW,
         "700 30px Inter, system-ui, -apple-system, sans-serif",
         "#09090b",
         42
@@ -582,6 +723,8 @@ export async function renderDocumentTextToPdfBytes(
       y += 6;
       await drawWrapped(
         trimmed.slice(4),
+        padX,
+        maxTextW,
         "600 26px Inter, system-ui, -apple-system, sans-serif",
         "#09090b",
         38
@@ -598,7 +741,7 @@ export async function renderDocumentTextToPdfBytes(
         .replace(/^[-*]\s+/, "")
         .replace(/\*\*([^*]+)\*\*/g, "$1")
         .replace(/\*([^*]+)\*/g, "$1");
-      await drawLineWithCharFallback(
+      await drawWrapped(
         cleanBullet,
         padX + 28,
         maxTextW - 28,
@@ -612,8 +755,10 @@ export async function renderDocumentTextToPdfBytes(
         .replace(/\*([^*]+)\*/g, "$1");
       await drawWrapped(
         clean,
+        padX,
+        maxTextW,
         "400 24px Inter, system-ui, -apple-system, sans-serif",
-        "#27272a",
+        "#18181b",
         lineH
       );
     }

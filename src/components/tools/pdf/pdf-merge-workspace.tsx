@@ -21,7 +21,9 @@ import {
   Trash2,
 } from "lucide-react";
 import { useLocale } from "@/components/providers/locale-provider";
+import { useStudioSession } from "@/components/providers/studio-session-provider";
 import {
+  EncryptedPdfError,
   getPdfPageCount,
   mergePdfBuffers,
 } from "@/lib/doc-engine/pdf-core";
@@ -64,6 +66,7 @@ export const PdfMergeWorkspace = forwardRef<
   ref
 ) {
   const { t } = useLocale();
+  const { registerExport } = useStudioSession();
   const [entries, setEntries] = useState<PdfEntry[]>([]);
   const [isMerging, setIsMerging] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -145,13 +148,24 @@ export const PdfMergeWorkspace = forwardRef<
       const merged = await buildMerged();
       downloadBytes(merged, "cadre-merged.pdf");
       onNotify?.(t.toast.downloaded, "success");
-    } catch {
-      onNotify?.(t.common.exportFailed, "error");
+    } catch (err) {
+      onNotify?.(
+        err instanceof EncryptedPdfError ? t.docs.encryptedPdfError : t.common.exportFailed,
+        "error"
+      );
     } finally {
       setIsMerging(false);
       onExportingChange?.(false);
     }
-  }, [files.length, buildMerged, onExportingChange, onNotify, t.toast.downloaded, t.common.exportFailed]);
+  }, [
+    files.length,
+    buildMerged,
+    onExportingChange,
+    onNotify,
+    t.toast.downloaded,
+    t.docs.encryptedPdfError,
+    t.common.exportFailed,
+  ]);
 
   const handleOpenInOrganize = async () => {
     if (files.length === 0) return;
@@ -162,6 +176,11 @@ export const PdfMergeWorkspace = forwardRef<
         type: "application/pdf",
       });
       onOpenInOrganize(file);
+    } catch (err) {
+      onNotify?.(
+        err instanceof EncryptedPdfError ? t.docs.encryptedPdfError : t.common.exportFailed,
+        "error"
+      );
     } finally {
       setIsMerging(false);
     }
@@ -174,6 +193,11 @@ export const PdfMergeWorkspace = forwardRef<
     }),
     [handleMergeDownload]
   );
+
+  useEffect(() => {
+    registerExport(() => void handleMergeDownload());
+    return () => registerExport(null);
+  }, [handleMergeDownload, registerExport]);
 
   const totalPages = entries.reduce((sum, e) => sum + (e.pageCount ?? 0), 0);
   const totalBytes = entries.reduce((sum, e) => sum + e.file.size, 0);

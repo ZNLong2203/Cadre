@@ -170,6 +170,20 @@ export interface Dictionary {
     viewCode: string;
     viewPages: string;
     viewText: string;
+    encryptedPdfError: string;
+    aiCardTitle: string;
+    aiReady: string;
+    aiRunBtn: string;
+    aiRunning: string;
+    aiKeyPlaceholder: string;
+    aiKeyHint: string;
+    aiSuccess: string;
+    aiFailed: string;
+    aiMissingKey: string;
+    scannedPdfDetected: string;
+    ocrRunBtn: string;
+    ocrRunning: string;
+    ocrDone: string;
   };
   faq: {
     title: string;
@@ -663,6 +677,20 @@ export const dictionaries: Record<Locale, Dictionary> = {
       viewCode: "Code",
       viewPages: "Pages",
       viewText: "Text",
+      encryptedPdfError: "This PDF is password-protected. Please unlock it before editing.",
+      aiCardTitle: "Smart AI Convert",
+      aiReady: "Gemini 2.5 Flash Ready",
+      aiRunBtn: "Reconstruct with AI",
+      aiRunning: "Analyzing with Gemini AI...",
+      aiKeyPlaceholder: "Gemini API key (session only)",
+      aiKeyHint: "Used only for this request, never saved to disk.",
+      aiSuccess: "Reconstructed accurately with Gemini AI",
+      aiFailed: "AI conversion failed. Check your API key or try a smaller file.",
+      aiMissingKey: "Enter a Gemini API key or configure GEMINI_API_KEY on the server.",
+      scannedPdfDetected: "Scanned or image-only PDF detected — run OCR to extract editable text.",
+      ocrRunBtn: "Offline OCR (VN/EN)",
+      ocrRunning: "Running OCR...",
+      ocrDone: "OCR completed",
     },
     faq: {
       title: "Frequently Asked Questions",
@@ -1175,6 +1203,20 @@ export const dictionaries: Record<Locale, Dictionary> = {
       viewCode: "Mã nguồn",
       viewPages: "Trang",
       viewText: "Văn bản",
+      encryptedPdfError: "Tệp PDF này có mật khẩu bảo vệ. Vui lòng mở khoá trước khi chỉnh sửa.",
+      aiCardTitle: "Chuyển đổi AI thông minh",
+      aiReady: "Gemini 2.5 Flash sẵn sàng",
+      aiRunBtn: "Tái dựng bằng AI",
+      aiRunning: "Đang phân tích bằng Gemini AI...",
+      aiKeyPlaceholder: "Gemini API key (chỉ phiên này)",
+      aiKeyHint: "Chỉ gửi kèm yêu cầu hiện tại, không lưu lại.",
+      aiSuccess: "Đã tái dựng chuẩn xác bằng Gemini AI",
+      aiFailed: "Lỗi AI convert. Kiểm tra lại API key hoặc thử file nhỏ hơn.",
+      aiMissingKey: "Vui lòng nhập Gemini API key hoặc cấu hình GEMINI_API_KEY trên máy chủ.",
+      scannedPdfDetected: "Phát hiện PDF scan / ảnh — chạy OCR để trích xuất văn bản chỉnh sửa được.",
+      ocrRunBtn: "OCR ngoại tuyến (VI/EN)",
+      ocrRunning: "Đang chạy OCR...",
+      ocrDone: "Đã hoàn tất OCR",
     },
     faq: {
       title: "Câu hỏi thường gặp",

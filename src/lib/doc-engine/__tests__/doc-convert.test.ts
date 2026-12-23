@@ -91,6 +91,35 @@ describe("Markdown ↔ HTML & DOCX round-trip", () => {
     ]);
   });
 
+  it("converts GFM Markdown tables to HTML, back to Markdown, and into real DOCX tables", async () => {
+    const md = [
+      "# Revenue",
+      "",
+      "| Quarter | Amount |",
+      "| --- | --- |",
+      "| Q1 | $120K |",
+      "| Q2 | $150K |",
+    ].join("\n");
+
+    const html = markdownToHtml(md);
+    expect(html).toContain("<table>");
+    expect(html).toContain("<th>Quarter</th>");
+    expect(html).toContain("<td>$150K</td>");
+
+    const backMd = htmlToMarkdown(html);
+    expect(backMd).toContain("| Quarter | Amount |");
+    expect(backMd).toContain("| Q1 | $120K |");
+
+    const docxBytes = await buildDocxFromMarkdown(md, "Revenue");
+    expect(docxBytes.byteLength).toBeGreaterThan(500);
+    const parsed = await convertDocxArrayBuffer(
+      docxBytes.buffer.slice(docxBytes.byteOffset, docxBytes.byteOffset + docxBytes.byteLength) as ArrayBuffer
+    );
+    expect(parsed.text).toContain("Quarter");
+    expect(parsed.text).toContain("$150K");
+    expect(parsed.html).toContain("<table");
+  });
+
   it("generates a real .docx file and reads it back with mammoth", async () => {
     const md = "# Báo cáo Quý 4\n\nNội dung **tiếng Việt** đầy đủ *dấu*.\n\n- Mục 1\n- Mục 2";
     const bytes = await buildDocxFromMarkdown(md, "Bao cao");

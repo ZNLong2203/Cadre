@@ -213,6 +213,12 @@ export function StudioApp({
           return;
         }
 
+        if (targetTool === "doc-convert") {
+          setDocFile(validImages[0]);
+          navigateToTool("doc-convert");
+          return;
+        }
+
         if (targetTool === "pdf-image") {
           setImageBatchFiles(validImages);
           navigateToTool("pdf-image");
@@ -323,15 +329,7 @@ export function StudioApp({
   })();
 
   const handleTriggerHeaderExport = () => {
-    if (exportTriggerRef.current) {
-      exportTriggerRef.current();
-    } else {
-      // Fallback: click the primary export button inside the active workspace
-      const btn = document.querySelector<HTMLButtonElement>(
-        'main aside button:not(:disabled)[class*="bg-zinc-900"], main aside button:not(:disabled)[class*="bg-emerald-600"]'
-      );
-      btn?.click();
-    }
+    exportTriggerRef.current?.();
   };
 
   const renderWorkspace = () => {

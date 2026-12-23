@@ -26,6 +26,7 @@ import {
   WandSparkles,
 } from "lucide-react";
 import { useLocale } from "@/components/providers/locale-provider";
+import { useStudioSession } from "@/components/providers/studio-session-provider";
 import { BeforeAfterSlider } from "@/components/studio/before-after-slider";
 import {
   GRADIENT_BACKDROPS,
@@ -67,8 +68,9 @@ export const RemoveBgWorkspace = forwardRef<
   ref
 ) {
   const { t } = useLocale();
+  const { registerExport } = useStudioSession();
   const [htmlImage, setHtmlImage] = useState<HTMLImageElement | null>(null);
-  const [mode, setMode] = useState<"ai" | "smart-key">("smart-key");
+  const [mode, setMode] = useState<"ai" | "smart-key">("ai");
 
   // AI mode state
   const [aiModel, setAiModel] = useState<AiBgModel>("isnet_quint8");
@@ -198,7 +200,7 @@ export const RemoveBgWorkspace = forwardRef<
       brushHistoryRef.current = [];
       setCanUndoBrush(false);
       refreshCompositePreview();
-    }, 60);
+    }, 120);
     return () => window.clearTimeout(timer);
   }, [htmlImage, mode, keyColorHex, tolerance, feather, contiguous, refreshCompositePreview]);
 
@@ -317,8 +319,9 @@ export const RemoveBgWorkspace = forwardRef<
     if (!cutout) return;
     const ctx = cutout.getContext("2d");
     if (ctx) {
+      const maxHistory = cutout.width * cutout.height > 4_000_000 ? 6 : 12;
       const snap = ctx.getImageData(0, 0, cutout.width, cutout.height);
-      brushHistoryRef.current = [...brushHistoryRef.current.slice(-15), snap];
+      brushHistoryRef.current = [...brushHistoryRef.current.slice(-(maxHistory - 1)), snap];
       setCanUndoBrush(true);
     }
     isPaintingRef.current = true;
@@ -449,6 +452,11 @@ export const RemoveBgWorkspace = forwardRef<
     [handleDownload]
   );
 
+  useEffect(() => {
+    registerExport(() => void handleDownload());
+    return () => registerExport(null);
+  }, [handleDownload, registerExport]);
+
   const showInteractiveCanvas = pickingColor || brushMode !== "off";
 
   // Keep display canvas synced whenever toggling into eyedropper or refine brush mode.
@@ -537,6 +545,13 @@ export const RemoveBgWorkspace = forwardRef<
               checkerboardAfter
               aspectWidth={image.width}
               aspectHeight={image.height}
+            />
+          ) : mode === "ai" && !hasAiCutout ? (
+            /* eslint-disable-next-line @next/next/no-img-element */
+            <img
+              src={image.objectUrl}
+              alt={image.name}
+              className="max-h-[calc(100vh-12rem)] max-w-full rounded-lg shadow-2xl ring-1 ring-black/10 dark:ring-white/10"
             />
           ) : (
             <div className="flex flex-col items-center gap-2 text-zinc-500">

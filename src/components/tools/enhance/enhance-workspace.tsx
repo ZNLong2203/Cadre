@@ -21,6 +21,7 @@ import {
   WandSparkles,
 } from "lucide-react";
 import { useLocale } from "@/components/providers/locale-provider";
+import { useStudioSession } from "@/components/providers/studio-session-provider";
 import { BeforeAfterSlider } from "@/components/studio/before-after-slider";
 import {
   DEFAULT_ENHANCE_SETTINGS,
@@ -61,6 +62,7 @@ export const EnhanceWorkspace = forwardRef<
   ref
 ) {
   const { t } = useLocale();
+  const { registerExport } = useStudioSession();
   const [htmlImage, setHtmlImage] = useState<HTMLImageElement | null>(null);
   const [settings, setSettings] = useState<EnhanceSettings>({
     ...DEFAULT_ENHANCE_SETTINGS,
@@ -111,7 +113,21 @@ export const EnhanceWorkspace = forwardRef<
           if (prevUrlRef.current) URL.revokeObjectURL(prevUrlRef.current);
           prevUrlRef.current = url;
           setPreviewUrl(url);
-          setEstimatedSize(blob.size);
+          const fullDims = computeUpscaleDimensions(
+            image.width,
+            image.height,
+            settings.upscaleFactor
+          );
+          const areaRatio =
+            (fullDims.width * fullDims.height) /
+            Math.max(1, canvas.width * canvas.height);
+          const scaledEstimate =
+            areaRatio > 1.05
+              ? Math.round(
+                  blob.size * Math.pow(areaRatio, format === "image/png" ? 0.92 : 0.78)
+                )
+              : blob.size;
+          setEstimatedSize(scaledEstimate);
         },
         format,
         format === "image/png" ? undefined : quality
@@ -122,7 +138,7 @@ export const EnhanceWorkspace = forwardRef<
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [htmlImage, settings, format, quality]);
+  }, [htmlImage, image.width, image.height, settings, format, quality]);
 
   const handleAutoEnhance = () => {
     if (!htmlImage) return;
@@ -203,6 +219,11 @@ export const EnhanceWorkspace = forwardRef<
     }),
     [handleDownload]
   );
+
+  useEffect(() => {
+    registerExport(() => void handleDownload());
+    return () => registerExport(null);
+  }, [handleDownload, registerExport]);
 
   const formatButtons: Array<{ value: OutputFormat; label: string }> = [
     { value: "image/webp", label: "WebP" },

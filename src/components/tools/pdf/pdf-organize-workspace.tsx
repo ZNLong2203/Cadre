@@ -19,7 +19,9 @@ import {
   Trash2,
 } from "lucide-react";
 import { useLocale } from "@/components/providers/locale-provider";
+import { useStudioSession } from "@/components/providers/studio-session-provider";
 import {
+  EncryptedPdfError,
   organizePdfBuffer,
   parsePageRange,
   splitPdfToSinglePages,
@@ -52,6 +54,7 @@ export const PdfOrganizeWorkspace = forwardRef<
   PdfOrganizeWorkspaceProps
 >(function PdfOrganizeWorkspace({ file, onExportingChange, onNotify }, ref) {
   const { t } = useLocale();
+  const { registerExport } = useStudioSession();
   const [pages, setPages] = useState<PdfPageEdit[]>([]);
   const [thumbMap, setThumbMap] = useState<Map<number, string>>(new Map());
   const [loading, setLoading] = useState(true);
@@ -135,14 +138,25 @@ export const PdfOrganizeWorkspace = forwardRef<
         );
         downloadBlob(new Blob([new Uint8Array(bytes)], { type: "application/pdf" }), `${baseName}-${suffix}.pdf`);
         onNotify?.(t.toast.downloaded, "success");
-      } catch {
-        onNotify?.(t.common.exportFailed, "error");
+      } catch (err) {
+        onNotify?.(
+          err instanceof EncryptedPdfError ? t.docs.encryptedPdfError : t.common.exportFailed,
+          "error"
+        );
       } finally {
         setIsExporting(false);
         onExportingChange?.(false);
       }
     },
-    [file, baseName, onExportingChange, onNotify, t.toast.downloaded, t.common.exportFailed]
+    [
+      file,
+      baseName,
+      onExportingChange,
+      onNotify,
+      t.toast.downloaded,
+      t.docs.encryptedPdfError,
+      t.common.exportFailed,
+    ]
   );
 
   const handleSplitAllZip = async () => {
@@ -162,6 +176,11 @@ export const PdfOrganizeWorkspace = forwardRef<
       );
       downloadBlob(zipBlob, `${baseName}-split.zip`);
       onNotify?.(t.toast.zipDownloaded, "success");
+    } catch (err) {
+      onNotify?.(
+        err instanceof EncryptedPdfError ? t.docs.encryptedPdfError : t.common.exportFailed,
+        "error"
+      );
     } finally {
       setIsExporting(false);
       onExportingChange?.(false);
@@ -175,6 +194,11 @@ export const PdfOrganizeWorkspace = forwardRef<
     }),
     [exportSubset, pages]
   );
+
+  useEffect(() => {
+    registerExport(() => void exportSubset(pages, "organized"));
+    return () => registerExport(null);
+  }, [exportSubset, pages, registerExport]);
 
   const selectedPages = pages.filter((p) => p.selected);
 

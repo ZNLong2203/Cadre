@@ -24,6 +24,7 @@ import {
   WandSparkles,
 } from "lucide-react";
 import { useLocale } from "@/components/providers/locale-provider";
+import { useStudioSession } from "@/components/providers/studio-session-provider";
 import {
   extractImageMetadata,
   type ImageMetadataReport,
@@ -74,6 +75,7 @@ export const ExtrasWorkspace = forwardRef<
   ref
 ) {
   const { t } = useLocale();
+  const { registerExport } = useStudioSession();
   const [subTab, setSubTab] = useState<ExtrasTab>("watermark");
   const [htmlImage, setHtmlImage] = useState<HTMLImageElement | null>(null);
   const [logoImg, setLogoImg] = useState<HTMLImageElement | null>(null);
@@ -130,23 +132,26 @@ export const ExtrasWorkspace = forwardRef<
     };
   }, [image]);
 
-  // Redraw preview canvas for Watermark or Mockup tabs
+  // Debounced preview redraw for Watermark or Mockup tabs
   useEffect(() => {
     if (!htmlImage || subTab === "exif") return;
     const canvas = previewCanvasRef.current;
     if (!canvas) return;
-    const rendered =
-      subTab === "watermark"
-        ? renderWatermarkCanvas(htmlImage, wmConfig, logoImg)
-        : renderMockupCanvas(htmlImage, mockupConfig);
+    const timer = window.setTimeout(() => {
+      const rendered =
+        subTab === "watermark"
+          ? renderWatermarkCanvas(htmlImage, wmConfig, logoImg)
+          : renderMockupCanvas(htmlImage, mockupConfig);
 
-    canvas.width = rendered.width;
-    canvas.height = rendered.height;
-    const ctx = canvas.getContext("2d");
-    if (ctx) {
-      ctx.clearRect(0, 0, rendered.width, rendered.height);
-      ctx.drawImage(rendered, 0, 0);
-    }
+      canvas.width = rendered.width;
+      canvas.height = rendered.height;
+      const ctx = canvas.getContext("2d");
+      if (ctx) {
+        ctx.clearRect(0, 0, rendered.width, rendered.height);
+        ctx.drawImage(rendered, 0, 0);
+      }
+    }, 60);
+    return () => window.clearTimeout(timer);
   }, [htmlImage, subTab, wmConfig, mockupConfig, logoImg]);
 
   const handleUploadLogo = async (e: ChangeEvent<HTMLInputElement>) => {
@@ -174,7 +179,13 @@ export const ExtrasWorkspace = forwardRef<
       let targetFormat: OutputFormat = format;
 
       if (subTab === "exif") {
-        targetFormat = image.mimeType === "image/jpeg" ? "image/jpeg" : format;
+        const nativeFormat: OutputFormat =
+          image.mimeType === "image/jpeg" ||
+          image.mimeType === "image/webp" ||
+          image.mimeType === "image/png"
+            ? image.mimeType
+            : format;
+        targetFormat = nativeFormat;
         blob = await stripMetadataToBlob(htmlImage, targetFormat, 0.94);
         const buf = await blob.arrayBuffer();
         const verify = extractImageMetadata(buf, {
@@ -255,6 +266,11 @@ export const ExtrasWorkspace = forwardRef<
     }),
     [handleDownloadCurrent]
   );
+
+  useEffect(() => {
+    registerExport(() => void handleDownloadCurrent());
+    return () => registerExport(null);
+  }, [handleDownloadCurrent, registerExport]);
 
   return (
     <main className="flex min-h-0 flex-1 flex-col lg:flex-row">

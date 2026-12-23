@@ -9,6 +9,7 @@ import {
   forwardRef,
 } from "react";
 import { useLocale } from "@/components/providers/locale-provider";
+import { useStudioSession } from "@/components/providers/studio-session-provider";
 import { TransformCanvas } from "@/components/tools/transform/transform-canvas";
 import { TransformInspector } from "@/components/tools/transform/transform-inspector";
 import {
@@ -61,6 +62,7 @@ export const TransformWorkspace = forwardRef<
   ref
 ) {
   const { t } = useLocale();
+  const { registerExport } = useStudioSession();
   const [htmlImage, setHtmlImage] = useState<HTMLImageElement | null>(null);
   const [history, setHistory] = useState<HistoryState>(() => ({
     past: [],
@@ -616,6 +618,11 @@ export const TransformWorkspace = forwardRef<
     }),
     [handleDownload]
   );
+
+  useEffect(() => {
+    registerExport(() => void handleDownload());
+    return () => registerExport(null);
+  }, [handleDownload, registerExport]);
 
   if (!htmlImage) {
     return (
