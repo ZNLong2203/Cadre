@@ -138,8 +138,8 @@ Open [http://localhost:3000](http://localhost:3000).
 
 Optional environment variables:
 - `NEXT_PUBLIC_SITE_URL` — Custom domain used for canonical URLs, `sitemap.xml`, `robots.txt`, and OpenGraph metadata.
-- `GEMINI_API_KEY` — Enables optional server-side **Smart AI Convert & OCR** (`gemini-2.5-flash-lite`) inside `/docs/convert` for scanned PDFs, complex tables, and multi-column layouts. See [.env.example](./.env.example).
-- `GEMINI_MODEL` — Optional Gemini model override (default: `gemini-2.5-flash-lite` for high free-tier quota and lowest cost).
+- `GEMINI_API_KEY` — Enables optional server-side **Smart AI Convert & OCR** (`gemini-3.5-flash-lite` with automatic fallback to `gemini-3.1-flash-lite` → `gemini-3.8-flash` → `gemini-2.5-flash-lite`) inside `/docs/convert` for scanned PDFs, complex tables, and multi-column layouts. See [.env.example](./.env.example).
+- `GEMINI_MODEL` — Optional Gemini model override (default: `gemini-3.5-flash-lite`).
 
 ---
 
@@ -149,7 +149,7 @@ Optional environment variables:
 - **Language**: TypeScript (`strict`)
 - **Styling**: Tailwind CSS v4, `lucide-react`, `next-themes`
 - **Image Engines**: Canvas API, `@imgly/background-removal`, `jszip`
-- **PDF & Docs Engines**: `pdf-lib`, `pdfjs-dist`, `docx-preview`, `mammoth`, `docx`, `marked`, `turndown`, `dompurify`, `tesseract.js` (offline VN/EN OCR), `@google/genai` (optional Gemini 2.5 Flash-Lite AI Convert)
+- **PDF & Docs Engines**: `pdf-lib`, `pdfjs-dist`, `docx-preview`, `mammoth`, `docx`, `marked`, `turndown`, `dompurify`, `tesseract.js` (offline VN/EN OCR), `@google/genai` (optional Gemini 3.5 Flash-Lite AI Convert with automatic fallback)
 - **Testing**: Vitest, `jsdom`, `@testing-library/react`
 
 ## License

@@ -10,7 +10,13 @@ export const runtime = "nodejs";
 export const maxDuration = 60;
 
 const MAX_FILE_BYTES = 15 * 1024 * 1024; // 15 MB
-const DEFAULT_MODEL = "gemini-2.5-flash-lite";
+const DEFAULT_MODEL = "gemini-3.5-flash-lite";
+const FALLBACK_MODELS = [
+  "gemini-3.5-flash-lite",
+  "gemini-3.1-flash-lite",
+  "gemini-3.8-flash",
+  "gemini-2.5-flash-lite",
+] as const;
 
 const SYSTEM_PROMPT = [
   "You are a high-precision document OCR and format conversion engine.",
@@ -114,16 +120,44 @@ export async function POST(request: Request) {
       ];
     }
 
-    const model = process.env.GEMINI_MODEL?.trim() || DEFAULT_MODEL;
-    const response = await ai.models.generateContent({
-      model,
-      contents,
-      config: {
-        temperature: 0.1,
-      },
-    });
+    const primary = process.env.GEMINI_MODEL?.trim() || DEFAULT_MODEL;
+    const candidates = Array.from(new Set([primary, ...FALLBACK_MODELS]));
 
-    const rawOutput = response.text ?? "";
+    let rawOutput = "";
+    let usedModel = primary;
+    let lastError: unknown = null;
+
+    for (const model of candidates) {
+      try {
+        const response = await ai.models.generateContent({
+          model,
+          contents,
+          config: {
+            temperature: 0.1,
+          },
+        });
+        rawOutput = response.text ?? "";
+        usedModel = model;
+        lastError = null;
+        break;
+      } catch (err) {
+        lastError = err;
+        const msg = err instanceof Error ? err.message : "";
+        // Stop immediately on invalid/unauthorized API key; only fall back on quota/availability errors
+        if (/api key|unauthorized|permission|401|403/i.test(msg)) {
+          return NextResponse.json({ error: "AI_CONVERSION_FAILED" }, { status: 401 });
+        }
+        if (/404|not found|unsupported|429|quota|resource_exhausted|rate limit/i.test(msg)) {
+          continue;
+        }
+        throw err;
+      }
+    }
+
+    if (lastError) {
+      throw lastError;
+    }
+
     const markdown = stripOuterCodeFence(rawOutput);
     const html = markdownToHtml(markdown);
     const plainText = markdownToPlainText(markdown);
@@ -132,7 +166,7 @@ export async function POST(request: Request) {
       markdown,
       html,
       plainText,
-      model,
+      model: usedModel,
     });
   } catch (err) {
     const message = err instanceof Error ? err.message : "AI_CONVERSION_FAILED";
