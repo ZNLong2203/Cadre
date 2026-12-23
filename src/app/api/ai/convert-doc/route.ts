@@ -10,7 +10,7 @@ export const runtime = "nodejs";
 export const maxDuration = 60;
 
 const MAX_FILE_BYTES = 15 * 1024 * 1024; // 15 MB
-const MODEL = "gemini-2.5-flash";
+const DEFAULT_MODEL = "gemini-2.5-flash-lite";
 
 const SYSTEM_PROMPT = [
   "You are a high-precision document OCR and format conversion engine.",
@@ -114,9 +114,13 @@ export async function POST(request: Request) {
       ];
     }
 
+    const model = process.env.GEMINI_MODEL?.trim() || DEFAULT_MODEL;
     const response = await ai.models.generateContent({
-      model: MODEL,
+      model,
       contents,
+      config: {
+        temperature: 0.1,
+      },
     });
 
     const rawOutput = response.text ?? "";
@@ -128,7 +132,7 @@ export async function POST(request: Request) {
       markdown,
       html,
       plainText,
-      model: MODEL,
+      model,
     });
   } catch (err) {
     const message = err instanceof Error ? err.message : "AI_CONVERSION_FAILED";
