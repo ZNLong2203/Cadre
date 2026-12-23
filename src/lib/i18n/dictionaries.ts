@@ -165,6 +165,11 @@ export interface Dictionary {
     copyOutput: string;
     openDocxHint: string;
     noPdfLoaded: string;
+    viewPreview: string;
+    viewEdit: string;
+    viewCode: string;
+    viewPages: string;
+    viewText: string;
   };
   faq: {
     title: string;
@@ -653,6 +658,11 @@ export const dictionaries: Record<Locale, Dictionary> = {
       copyOutput: "Copy Text",
       openDocxHint: "Ready to convert to Word, PDF, Markdown, HTML, or Plain Text.",
       noPdfLoaded: "Drop or choose a PDF file to start.",
+      viewPreview: "Preview",
+      viewEdit: "Edit",
+      viewCode: "Code",
+      viewPages: "Pages",
+      viewText: "Text",
     },
     faq: {
       title: "Frequently Asked Questions",
@@ -1160,6 +1170,11 @@ export const dictionaries: Record<Locale, Dictionary> = {
       copyOutput: "Sao chép chữ",
       openDocxHint: "Sẵn sàng chuyển sang Word, PDF, Markdown, HTML hoặc Văn bản thuần.",
       noPdfLoaded: "Thả hoặc chọn một tệp PDF để bắt đầu.",
+      viewPreview: "Xem trước",
+      viewEdit: "Chỉnh sửa",
+      viewCode: "Mã nguồn",
+      viewPages: "Trang",
+      viewText: "Văn bản",
     },
     faq: {
       title: "Câu hỏi thường gặp",

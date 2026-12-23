@@ -142,6 +142,29 @@ export function htmlToPlainText(html: string): string {
     .trim();
 }
 
+export function markdownToPlainText(markdown: string): string {
+  return htmlToPlainText(markdownToHtml(markdown));
+}
+
+/**
+ * Strips executable elements, inline event handlers, and javascript: URIs
+ * so uploaded HTML / DOCX fragments can be previewed safely inside the studio.
+ */
+export function sanitizePreviewHtml(html: string): string {
+  return html
+    .replace(/<script[\s\S]*?<\/script>/gi, "")
+    .replace(/<style[\s\S]*?<\/style>/gi, "")
+    .replace(/<iframe[\s\S]*?<\/iframe>/gi, "")
+    .replace(/<object[\s\S]*?<\/object>/gi, "")
+    .replace(/<embed\b[^>]*\/?>/gi, "")
+    .replace(/\son\w+\s*=\s*"[^"]*"/gi, "")
+    .replace(/\son\w+\s*=\s*'[^']*'/gi, "")
+    .replace(/\son\w+\s*=\s*[^\s>]+/gi, "")
+    .replace(/(href|src)\s*=\s*"\s*javascript:[^"]*"/gi, '$1="#"')
+    .replace(/(href|src)\s*=\s*'\s*javascript:[^']*'/gi, "$1='#'")
+    .replace(/(href|src)\s*=\s*javascript:[^\s>]+/gi, '$1="#"');
+}
+
 /**
  * RFC-4180 compliant CSV parser returning array of keyed row objects.
  */
@@ -521,7 +544,8 @@ export async function renderDocumentTextToPdfBytes(
     await drawLineWithCharFallback(rawText, padX, maxTextW, font, color, stepY);
   };
 
-  if (title.trim()) {
+  const firstNonEmpty = paragraphs.find((line) => line.trim().length > 0)?.trim() ?? "";
+  if (title.trim() && !firstNonEmpty.startsWith("# ")) {
     await drawWrapped(
       title.trim(),
       "700 40px Inter, system-ui, -apple-system, sans-serif",

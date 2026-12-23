@@ -150,3 +150,153 @@ input[type="number"].no-spinner::-webkit-inner-spin-button {
 input[type="number"].no-spinner {
   -moz-appearance: textfield;
 }
+
+/* Scoped WYSIWYG typography for white document paper previews (Word / PDF / HTML) */
+.doc-sheet {
+  color: #18181b;
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 1.65;
+  word-break: break-word;
+}
+
+.doc-sheet h1 {
+  font-size: 1.5rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+  color: #09090b;
+  margin: 0 0 0.75rem;
+}
+
+.doc-sheet h2 {
+  font-size: 1.05rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.35;
+  color: #18181b;
+  margin: 1.25rem 0 0.45rem;
+}
+
+.doc-sheet h3 {
+  font-size: 0.92rem;
+  font-weight: 600;
+  line-height: 1.4;
+  color: #27272a;
+  margin: 1rem 0 0.35rem;
+}
+
+.doc-sheet p {
+  margin: 0 0 0.65rem;
+  color: #27272a;
+}
+
+.doc-sheet ul,
+.doc-sheet ol {
+  margin: 0 0 0.75rem;
+  padding-left: 1.25rem;
+  color: #27272a;
+}
+
+.doc-sheet ul {
+  list-style-type: disc;
+}
+
+.doc-sheet ol {
+  list-style-type: decimal;
+}
+
+.doc-sheet li {
+  margin-bottom: 0.25rem;
+}
+
+.doc-sheet blockquote {
+  margin: 0.75rem 0;
+  padding: 0.25rem 0 0.25rem 0.85rem;
+  border-left: 3px solid #d4d4d8;
+  color: #52525b;
+  font-style: italic;
+}
+
+.doc-sheet strong {
+  font-weight: 650;
+  color: #09090b;
+}
+
+.doc-sheet em {
+  font-style: italic;
+}
+
+.doc-sheet code {
+  font-family: var(--font-mono);
+  font-size: 0.82em;
+  background-color: #f4f4f5;
+  color: #18181b;
+  padding: 0.1rem 0.3rem;
+  border-radius: 0.25rem;
+}
+
+.doc-sheet pre {
+  margin: 0.75rem 0;
+  padding: 0.75rem 0.9rem;
+  background-color: #f4f4f5;
+  border: 1px solid #e4e4e7;
+  border-radius: 0.5rem;
+  overflow-x: auto;
+}
+
+.doc-sheet pre code {
+  background: transparent;
+  padding: 0;
+}
+
+.doc-sheet table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0.75rem 0;
+  font-size: 12px;
+}
+
+.doc-sheet th,
+.doc-sheet td {
+  border: 1px solid #d4d4d8;
+  padding: 0.4rem 0.55rem;
+  text-align: left;
+}
+
+.doc-sheet th {
+  background-color: #f4f4f5;
+  font-weight: 600;
+}
+
+.doc-sheet a {
+  color: #ea580c;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.doc-sheet img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 0.375rem;
+}
+
+/* Word (.docx) preview accent styling */
+.doc-sheet-docx h1 {
+  color: #1e3a8a;
+}
+
+.doc-sheet-docx h2 {
+  color: #1d4ed8;
+  padding-bottom: 0.2rem;
+  border-bottom: 1px solid #dbeafe;
+}
+
+.doc-sheet-docx a {
+  color: #1d4ed8;
+}
+
+/* PDF A4 preview styling matching renderDocumentTextToPdfBytes */
+.doc-sheet-pdf ul li::marker {
+  color: #f97316;
+}

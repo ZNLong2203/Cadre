@@ -4,9 +4,11 @@ import {
   convertDocxArrayBuffer,
   htmlToMarkdown,
   markdownToHtml,
+  markdownToPlainText,
   objectsToCsv,
   parseCsvToObjects,
   parseInlineMarkdownRuns,
+  sanitizePreviewHtml,
 } from "@/lib/doc-engine/doc-convert";
 import {
   TOOL_ROUTES,
@@ -52,6 +54,28 @@ describe("Markdown ↔ HTML & DOCX round-trip", () => {
     const html = markdownToHtml("<script>alert(1)</script>");
     expect(html).not.toContain("<script>");
     expect(html).toContain("&lt;script&gt;");
+  });
+
+  it("sanitizes unsafe HTML tags, event handlers, and javascript URIs", () => {
+    const dirty =
+      '<div onclick="alert(1)"><script>evil()</script><style>body{display:none}</style>' +
+      '<iframe src="https://x.test"></iframe><embed src="x.swf" />' +
+      '<a href="javascript:alert(2)" onmouseover=bad()>Click</a><p>Safe text</p></div>';
+    const clean = sanitizePreviewHtml(dirty);
+    expect(clean).not.toMatch(/<script|<style|<iframe|<object|<embed/i);
+    expect(clean).not.toMatch(/onclick|onmouseover/i);
+    expect(clean).not.toMatch(/javascript:/i);
+    expect(clean).toContain("<p>Safe text</p>");
+  });
+
+  it("strips Markdown formatting when converting to plain text", () => {
+    const md = "# Report\n\nThis has **bold**, *italic*, and `code`.\n\n- Item A";
+    const plain = markdownToPlainText(md);
+    expect(plain).toContain("Report");
+    expect(plain).toContain("This has bold, italic, and code.");
+    expect(plain).not.toContain("# ");
+    expect(plain).not.toContain("**");
+    expect(plain).not.toContain("`");
   });
 
   it("parses inline bold, italic, and code runs for rich DOCX output", () => {

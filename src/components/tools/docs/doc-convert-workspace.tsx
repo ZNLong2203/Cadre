@@ -5,6 +5,7 @@ import {
   useCallback,
   useEffect,
   useImperativeHandle,
+  useMemo,
   useState,
 } from "react";
 import {
@@ -23,11 +24,17 @@ import {
   htmlToMarkdown,
   htmlToPlainText,
   markdownToHtml,
+  markdownToPlainText,
   objectsToCsv,
   parseCsvToObjects,
   renderDocumentTextToPdfBytes,
+  sanitizePreviewHtml,
 } from "@/lib/doc-engine/doc-convert";
-import { extractPdfTextByPage } from "@/lib/doc-engine/pdf-render";
+import {
+  extractPdfTextByPage,
+  renderPdfThumbnails,
+  type PdfThumbnail,
+} from "@/lib/doc-engine/pdf-render";
 import type { DocFormat } from "@/lib/doc-engine/types";
 import type { WorkspaceExportHandle } from "@/lib/image-engine/types";
 import { getFileExtension } from "@/lib/tool-routes";
@@ -70,6 +77,10 @@ function detectFormat(file: File): DocFormat {
   return "txt";
 }
 
+function defaultSourceView(fmt: DocFormat): "visual" | "edit" {
+  return fmt === "docx" || fmt === "pdf" || fmt === "html" ? "visual" : "edit";
+}
+
 function downloadBlob(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
@@ -90,20 +101,33 @@ export const DocConvertWorkspace = forwardRef<
   const availableTargets = TARGET_MAP[sourceFormat];
 
   const [target, setTarget] = useState<DocFormat>(availableTargets[0]);
+  const [sourceViewMode, setSourceViewMode] = useState<"visual" | "edit">(() =>
+    defaultSourceView(sourceFormat)
+  );
+  const [htmlTargetView, setHtmlTargetView] = useState<"rendered" | "code">(() =>
+    sourceFormat === "docx" ? "code" : "rendered"
+  );
   const [loading, setLoading] = useState(true);
   const [sourceText, setSourceText] = useState("");
+  const [sourceEdited, setSourceEdited] = useState(false);
   const [pdfPages, setPdfPages] = useState<Array<{ pageNumber: number; lines: string[] }>>([]);
+  const [pdfThumbs, setPdfThumbs] = useState<PdfThumbnail[]>([]);
   const [previewText, setPreviewText] = useState("");
   const [previewHtml, setPreviewHtml] = useState("");
   const [isExporting, setIsExporting] = useState(false);
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
-    setTarget(TARGET_MAP[detectFormat(file)][0]);
+    const fmt = detectFormat(file);
+    setTarget(TARGET_MAP[fmt][0]);
+    setSourceViewMode(defaultSourceView(fmt));
+    setHtmlTargetView(fmt === "docx" ? "code" : "rendered");
+    setSourceEdited(false);
   }, [file]);
 
   useEffect(() => {
     let cancelled = false;
+    const controller = new AbortController();
     setLoading(true);
 
     const load = async () => {
@@ -114,10 +138,15 @@ export const DocConvertWorkspace = forwardRef<
         setSourceText(res.markdown);
         setPreviewHtml(res.html);
         setPdfPages([]);
+        setPdfThumbs([]);
       } else if (fmt === "pdf") {
-        const pages = await extractPdfTextByPage(file);
+        const [pages, thumbs] = await Promise.all([
+          extractPdfTextByPage(file),
+          renderPdfThumbnails(file, 420, undefined, controller.signal).catch(() => []),
+        ]);
         if (cancelled) return;
         setPdfPages(pages);
+        setPdfThumbs(thumbs);
         const joined = pages.map((p) => p.lines.join("\n")).join("\n\n---\n\n");
         setSourceText(joined);
         setPreviewHtml("");
@@ -127,6 +156,7 @@ export const DocConvertWorkspace = forwardRef<
         setSourceText(txt);
         setPreviewHtml(fmt === "html" ? txt : "");
         setPdfPages([]);
+        setPdfThumbs([]);
       }
     };
 
@@ -136,8 +166,19 @@ export const DocConvertWorkspace = forwardRef<
 
     return () => {
       cancelled = true;
+      controller.abort();
     };
   }, [file]);
+
+  const effectiveHtml = useMemo(() => {
+    if (sourceFormat === "docx" && !sourceEdited && previewHtml) {
+      return sanitizePreviewHtml(previewHtml);
+    }
+    if (sourceFormat === "html") {
+      return sanitizePreviewHtml(sourceText);
+    }
+    return sanitizePreviewHtml(markdownToHtml(sourceText));
+  }, [sourceFormat, sourceEdited, previewHtml, sourceText]);
 
   useEffect(() => {
     if (loading) return;
@@ -163,7 +204,10 @@ export const DocConvertWorkspace = forwardRef<
     }
 
     if (target === "html") {
-      const html = sourceFormat === "docx" ? previewHtml : markdownToHtml(sourceText);
+      const html =
+        sourceFormat === "docx" && !sourceEdited && previewHtml
+          ? sanitizePreviewHtml(previewHtml)
+          : markdownToHtml(sourceText);
       setPreviewText(html);
     } else if (target === "md") {
       setPreviewText(
@@ -174,13 +218,15 @@ export const DocConvertWorkspace = forwardRef<
         sourceFormat === "html"
           ? htmlToPlainText(sourceText)
           : sourceFormat === "docx"
-            ? htmlToPlainText(previewHtml || markdownToHtml(sourceText))
-            : sourceText
+            ? htmlToPlainText(effectiveHtml)
+            : sourceFormat === "md"
+              ? markdownToPlainText(sourceText)
+              : sourceText
       );
     } else {
       setPreviewText(sourceText);
     }
-  }, [loading, sourceFormat, target, sourceText, previewHtml]);
+  }, [loading, sourceFormat, sourceEdited, target, sourceText, previewHtml, effectiveHtml]);
 
   const baseName = file.name.replace(/\.[^.]+$/, "") || "document";
 
@@ -190,10 +236,13 @@ export const DocConvertWorkspace = forwardRef<
     try {
       if (target === "pdf") {
         const bytes = await renderDocumentTextToPdfBytes(baseName, sourceText);
-        downloadBlob(new Blob([new Uint8Array(bytes)], { type: "application/pdf" }), `${baseName}.pdf`);
+        downloadBlob(
+          new Blob([new Uint8Array(bytes)], { type: "application/pdf" }),
+          `${baseName}.pdf`
+        );
       } else if (target === "docx") {
         const bytes =
-          sourceFormat === "pdf" && pdfPages.length > 0
+          sourceFormat === "pdf" && !sourceEdited && pdfPages.length > 0
             ? await buildDocxFromPdfPages(pdfPages, baseName)
             : await buildDocxFromMarkdown(sourceText, baseName);
         downloadBlob(
@@ -203,17 +252,35 @@ export const DocConvertWorkspace = forwardRef<
           `${baseName}.docx`
         );
       } else if (target === "html") {
-        const body = sourceFormat === "docx" ? previewHtml : markdownToHtml(sourceText);
+        const body =
+          sourceFormat === "docx" && !sourceEdited && previewHtml
+            ? sanitizePreviewHtml(previewHtml)
+            : markdownToHtml(sourceText);
         const docHtml = `<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="utf-8" />\n<title>${baseName}</title>\n</head>\n<body>\n${body}\n</body>\n</html>`;
-        downloadBlob(new Blob([docHtml], { type: "text/html;charset=utf-8" }), `${baseName}.html`);
+        downloadBlob(
+          new Blob([docHtml], { type: "text/html;charset=utf-8" }),
+          `${baseName}.html`
+        );
       } else if (target === "json") {
-        downloadBlob(new Blob([previewText], { type: "application/json;charset=utf-8" }), `${baseName}.json`);
+        downloadBlob(
+          new Blob([previewText], { type: "application/json;charset=utf-8" }),
+          `${baseName}.json`
+        );
       } else if (target === "csv") {
-        downloadBlob(new Blob([previewText], { type: "text/csv;charset=utf-8" }), `${baseName}.csv`);
+        downloadBlob(
+          new Blob([previewText], { type: "text/csv;charset=utf-8" }),
+          `${baseName}.csv`
+        );
       } else if (target === "md") {
-        downloadBlob(new Blob([previewText], { type: "text/markdown;charset=utf-8" }), `${baseName}.md`);
+        downloadBlob(
+          new Blob([previewText], { type: "text/markdown;charset=utf-8" }),
+          `${baseName}.md`
+        );
       } else {
-        downloadBlob(new Blob([previewText], { type: "text/plain;charset=utf-8" }), `${baseName}.txt`);
+        downloadBlob(
+          new Blob([previewText], { type: "text/plain;charset=utf-8" }),
+          `${baseName}.txt`
+        );
       }
       onNotify?.(t.toast.downloaded, "success");
     } catch {
@@ -227,6 +294,7 @@ export const DocConvertWorkspace = forwardRef<
     baseName,
     sourceText,
     sourceFormat,
+    sourceEdited,
     pdfPages,
     previewHtml,
     previewText,
@@ -256,8 +324,7 @@ export const DocConvertWorkspace = forwardRef<
   );
 
   const handlePrintVectorPdf = () => {
-    const bodyHtml =
-      sourceFormat === "docx" ? previewHtml : markdownToHtml(sourceText);
+    const bodyHtml = effectiveHtml;
     const iframe = document.createElement("iframe");
     iframe.style.position = "fixed";
     iframe.style.right = "0";
@@ -302,6 +369,9 @@ export const DocConvertWorkspace = forwardRef<
     window.setTimeout(() => iframe.remove(), 1500);
   };
 
+  const hasSourceToggle =
+    sourceFormat === "docx" || sourceFormat === "pdf" || sourceFormat === "html";
+
   return (
     <main className="flex min-h-0 flex-1 flex-col lg:flex-row">
       <section className="studio-dot-grid flex-1 overflow-y-auto p-4 sm:p-6">
@@ -313,49 +383,208 @@ export const DocConvertWorkspace = forwardRef<
         ) : (
           <div className="mx-auto grid max-w-5xl grid-cols-1 gap-4 lg:grid-cols-2">
             {/* Source card */}
-            <div className="flex flex-col overflow-hidden rounded-xl border border-zinc-200/85 bg-white shadow-xs dark:border-zinc-800 dark:bg-zinc-900">
-              <div className="flex items-center justify-between border-b border-zinc-200/80 px-4 py-2.5 text-xs dark:border-zinc-800">
-                <span className="font-semibold text-zinc-700 dark:text-zinc-200">
-                  {t.docs.sourceLabel}: {FORMAT_LABELS[sourceFormat]}
-                </span>
-                <span className="truncate font-mono text-[11px] text-zinc-400">
-                  {file.name}
-                </span>
+            <div className="flex min-h-[500px] flex-col overflow-hidden rounded-xl border border-zinc-200/85 bg-white shadow-xs dark:border-zinc-800 dark:bg-zinc-900">
+              <div className="flex items-center justify-between gap-2 border-b border-zinc-200/80 px-4 py-2.5 text-xs dark:border-zinc-800">
+                <div className="flex min-w-0 items-center gap-2">
+                  <span className="shrink-0 font-semibold text-zinc-700 dark:text-zinc-200">
+                    {t.docs.sourceLabel}: {FORMAT_LABELS[sourceFormat]}
+                  </span>
+                  <span className="hidden truncate font-mono text-[11px] text-zinc-400 sm:inline">
+                    {file.name}
+                  </span>
+                </div>
+
+                {hasSourceToggle && (
+                  <div className="flex shrink-0 rounded-md border border-zinc-200 bg-zinc-100/80 p-0.5 text-[11px] font-medium dark:border-zinc-700 dark:bg-zinc-950">
+                    <button
+                      type="button"
+                      onClick={() => setSourceViewMode("visual")}
+                      className={cn(
+                        "rounded px-2 py-0.5 transition-colors",
+                        sourceViewMode === "visual"
+                          ? "bg-white text-zinc-900 shadow-xs dark:bg-zinc-800 dark:text-zinc-50"
+                          : "text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200"
+                      )}
+                    >
+                      {sourceFormat === "pdf" ? t.docs.viewPages : t.docs.viewPreview}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setSourceViewMode("edit")}
+                      className={cn(
+                        "rounded px-2 py-0.5 transition-colors",
+                        sourceViewMode === "edit"
+                          ? "bg-white text-zinc-900 shadow-xs dark:bg-zinc-800 dark:text-zinc-50"
+                          : "text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200"
+                      )}
+                    >
+                      {sourceFormat === "pdf" ? t.docs.viewText : t.docs.viewEdit}
+                    </button>
+                  </div>
+                )}
               </div>
-              <textarea
-                value={sourceText}
-                onChange={(e) => setSourceText(e.target.value)}
-                spellCheck={false}
-                className="min-h-[380px] flex-1 resize-none bg-transparent p-4 font-mono text-xs leading-relaxed text-zinc-800 outline-none dark:text-zinc-200"
-              />
+
+              {sourceViewMode === "visual" && sourceFormat === "docx" ? (
+                <div className="flex-1 overflow-y-auto bg-zinc-100/80 p-4 dark:bg-zinc-950/70">
+                  <div className="mx-auto min-h-[420px] max-w-[460px] rounded-md border border-zinc-200 bg-white px-7 py-6 shadow-sm">
+                    <div className="mb-4 flex items-center justify-between border-b border-blue-100 pb-2 text-[10px] font-medium text-blue-700">
+                      <span>DOCX</span>
+                      <span className="truncate pl-3 font-mono text-zinc-400">{file.name}</span>
+                    </div>
+                    <div
+                      className="doc-sheet doc-sheet-docx"
+                      dangerouslySetInnerHTML={{ __html: effectiveHtml }}
+                    />
+                  </div>
+                </div>
+              ) : sourceViewMode === "visual" && sourceFormat === "pdf" ? (
+                <div className="flex-1 space-y-4 overflow-y-auto bg-zinc-200/70 p-4 dark:bg-zinc-950/85">
+                  {pdfThumbs.length > 0 ? (
+                    pdfThumbs.map((th) => (
+                      <div key={th.pageIndex} className="mx-auto max-w-[380px]">
+                        <div className="mb-1.5 flex items-center justify-between px-0.5 text-[10px] font-medium text-zinc-500 dark:text-zinc-400">
+                          <span>
+                            {t.docs.pageLabel} {th.pageIndex + 1}
+                          </span>
+                          <span className="font-mono">PDF</span>
+                        </div>
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={th.dataUrl}
+                          alt={`${t.docs.pageLabel} ${th.pageIndex + 1}`}
+                          className="w-full rounded-[3px] border border-zinc-300/80 bg-white shadow-sm dark:border-zinc-700/70"
+                        />
+                      </div>
+                    ))
+                  ) : (
+                    <pre className="whitespace-pre-wrap rounded-lg bg-white p-4 font-mono text-xs leading-relaxed text-zinc-700">
+                      {sourceText}
+                    </pre>
+                  )}
+                </div>
+              ) : sourceViewMode === "visual" && sourceFormat === "html" ? (
+                <div className="flex-1 overflow-y-auto bg-zinc-100/80 p-4 dark:bg-zinc-950/70">
+                  <div className="mx-auto min-h-[420px] max-w-[460px] rounded-md border border-zinc-200 bg-white px-6 py-6 shadow-sm">
+                    <div
+                      className="doc-sheet"
+                      dangerouslySetInnerHTML={{ __html: effectiveHtml }}
+                    />
+                  </div>
+                </div>
+              ) : (
+                <textarea
+                  value={sourceText}
+                  onChange={(e) => {
+                    setSourceText(e.target.value);
+                    setSourceEdited(true);
+                  }}
+                  spellCheck={false}
+                  className="min-h-[440px] flex-1 resize-none bg-transparent p-4 font-mono text-xs leading-relaxed text-zinc-800 outline-none dark:text-zinc-200"
+                />
+              )}
             </div>
 
             {/* Converted preview */}
-            <div className="flex flex-col overflow-hidden rounded-xl border border-zinc-200/85 bg-white shadow-xs dark:border-zinc-800 dark:bg-zinc-900">
-              <div className="flex items-center justify-between border-b border-zinc-200/80 px-4 py-2.5 text-xs dark:border-zinc-800">
+            <div className="flex min-h-[500px] flex-col overflow-hidden rounded-xl border border-zinc-200/85 bg-white shadow-xs dark:border-zinc-800 dark:bg-zinc-900">
+              <div className="flex items-center justify-between gap-2 border-b border-zinc-200/80 px-4 py-2.5 text-xs dark:border-zinc-800">
                 <span className="font-semibold text-orange-600 dark:text-orange-400">
                   → {FORMAT_LABELS[target]}
                 </span>
-                {target !== "pdf" && target !== "docx" && (
-                  <button
-                    type="button"
-                    onClick={() => void handleCopyText()}
-                    className="inline-flex items-center gap-1 rounded-md border border-zinc-200 px-2 py-0.5 text-[11px] font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800"
-                  >
-                    {copied ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
-                    <span>{t.docs.copyOutput}</span>
-                  </button>
-                )}
+
+                <div className="flex items-center gap-2">
+                  {target === "pdf" && (
+                    <span className="rounded bg-zinc-100 px-1.5 py-0.5 font-mono text-[10px] font-medium text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400">
+                      A4 · 210×297 mm
+                    </span>
+                  )}
+                  {target === "docx" && (
+                    <span className="rounded bg-blue-50 px-1.5 py-0.5 font-mono text-[10px] font-medium text-blue-700 dark:bg-blue-950/60 dark:text-blue-300">
+                      DOCX · Rich Text
+                    </span>
+                  )}
+                  {target === "html" && (
+                    <div className="flex rounded-md border border-zinc-200 bg-zinc-100/80 p-0.5 text-[11px] font-medium dark:border-zinc-700 dark:bg-zinc-950">
+                      <button
+                        type="button"
+                        onClick={() => setHtmlTargetView("rendered")}
+                        className={cn(
+                          "rounded px-2 py-0.5 transition-colors",
+                          htmlTargetView === "rendered"
+                            ? "bg-white text-zinc-900 shadow-xs dark:bg-zinc-800 dark:text-zinc-50"
+                            : "text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200"
+                        )}
+                      >
+                        {t.docs.viewPreview}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setHtmlTargetView("code")}
+                        className={cn(
+                          "rounded px-2 py-0.5 transition-colors",
+                          htmlTargetView === "code"
+                            ? "bg-white text-zinc-900 shadow-xs dark:bg-zinc-800 dark:text-zinc-50"
+                            : "text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200"
+                        )}
+                      >
+                        {t.docs.viewCode}
+                      </button>
+                    </div>
+                  )}
+                  {target !== "pdf" && target !== "docx" && (
+                    <button
+                      type="button"
+                      onClick={() => void handleCopyText()}
+                      className="inline-flex items-center gap-1 rounded-md border border-zinc-200 px-2 py-0.5 text-[11px] font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800"
+                    >
+                      {copied ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
+                      <span>{t.docs.copyOutput}</span>
+                    </button>
+                  )}
+                </div>
               </div>
-              {target === "html" ? (
-                <div
-                  className="prose prose-sm dark:prose-invert max-h-[420px] flex-1 overflow-y-auto p-4 text-xs leading-relaxed"
-                  dangerouslySetInnerHTML={{
-                    __html: sourceFormat === "docx" ? previewHtml : markdownToHtml(sourceText),
-                  }}
-                />
+
+              {target === "pdf" ? (
+                <div className="flex-1 overflow-y-auto bg-zinc-200/75 p-5 dark:bg-zinc-950/90">
+                  <div className="mx-auto flex min-h-[440px] w-full max-w-[440px] flex-col justify-between rounded-[3px] border border-zinc-300/80 bg-white px-7 py-8 shadow-md dark:border-zinc-700/60">
+                    <div
+                      className="doc-sheet doc-sheet-pdf"
+                      dangerouslySetInnerHTML={{ __html: effectiveHtml }}
+                    />
+                    <div className="mt-8 border-t border-zinc-100 pt-3 text-center font-mono text-[10px] text-zinc-400">
+                      1
+                    </div>
+                  </div>
+                </div>
+              ) : target === "docx" ? (
+                <div className="flex-1 overflow-y-auto bg-zinc-100/85 p-5 dark:bg-zinc-950/80">
+                  <div className="mx-auto min-h-[420px] w-full max-w-[460px] rounded-md border border-zinc-200 bg-white px-7 py-7 shadow-sm">
+                    <div className="mb-4 flex items-center justify-between border-b border-blue-100 pb-2 text-[10px] font-medium text-blue-700">
+                      <span>Word Document (.docx)</span>
+                      <span className="truncate pl-3 font-mono text-zinc-400">
+                        {baseName}.docx
+                      </span>
+                    </div>
+                    <div
+                      className="doc-sheet doc-sheet-docx"
+                      dangerouslySetInnerHTML={{ __html: effectiveHtml }}
+                    />
+                  </div>
+                </div>
+              ) : target === "html" && htmlTargetView === "rendered" ? (
+                <div className="flex-1 overflow-y-auto bg-zinc-100/80 p-4 dark:bg-zinc-950/70">
+                  <div className="mx-auto min-h-[420px] max-w-[460px] rounded-md border border-zinc-200 bg-white px-6 py-6 shadow-sm">
+                    <div
+                      className="doc-sheet"
+                      dangerouslySetInnerHTML={{ __html: effectiveHtml }}
+                    />
+                  </div>
+                </div>
+              ) : target === "txt" ? (
+                <div className="min-h-[440px] flex-1 overflow-auto p-5 text-[13px] leading-relaxed whitespace-pre-wrap text-zinc-700 dark:text-zinc-200">
+                  {previewText}
+                </div>
               ) : (
-                <pre className="min-h-[380px] max-h-[480px] flex-1 overflow-auto p-4 font-mono text-xs leading-relaxed whitespace-pre-wrap text-zinc-700 dark:text-zinc-300">
+                <pre className="min-h-[440px] flex-1 overflow-auto p-4 font-mono text-xs leading-relaxed whitespace-pre-wrap text-zinc-700 dark:text-zinc-300">
                   {previewText}
                 </pre>
               )}
