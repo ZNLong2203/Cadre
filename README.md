@@ -7,6 +7,7 @@
 **100% client-side, privacy-first open-source browser image studio.**  
 Edit, resize, crop, batch-compress, remove backgrounds, enhance, upscale, watermark, frame mockups, and strip EXIF metadata directly in your browser — no servers, no uploads, no API keys required.
 
+- **Live Demo**: [cadre-flax.vercel.app](https://cadre-flax.vercel.app)
 - **Source**: [github.com/ZNLong2203/Cadre](https://github.com/ZNLong2203/Cadre)
 
 ## Highlights
