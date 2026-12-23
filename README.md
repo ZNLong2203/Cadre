@@ -27,7 +27,53 @@
     ·
     <a href="https://github.com/ZNLong2203/Cadre/issues/new">Request a Feature</a>
   </p>
+
+  <br />
+
+  <a href="https://cadre-image.vercel.app">
+    <img src="./docs/screenshots/02-transform-studio.png" alt="Cadre Transform Studio — Resize, Crop & Social Presets" width="100%" />
+  </a>
+  <p><em>Click the preview above to launch <a href="https://cadre-image.vercel.app">cadre-image.vercel.app</a> — includes built-in 1-click sample images, PDFs, Word docs, and CSVs so you can test every tool instantly without uploading your own files.</em></p>
 </div>
+
+---
+
+## Screenshots & Live Demo
+
+<table>
+  <tr>
+    <td width="50%" align="center">
+      <a href="https://cadre-image.vercel.app">
+        <img src="./docs/screenshots/01-landing.png" alt="Cadre Smart Dropzone & 10-Tool Directory" width="100%" />
+      </a>
+      <br />
+      <sub><strong>Smart Dropzone &amp; 10-Tool Directory</strong> — <a href="https://cadre-image.vercel.app">Try live ↗</a></sub>
+    </td>
+    <td width="50%" align="center">
+      <a href="https://cadre-image.vercel.app/image/compress">
+        <img src="./docs/screenshots/03-compress-studio.png" alt="Cadre Batch Compress & Before/After Inspector" width="100%" />
+      </a>
+      <br />
+      <sub><strong>Compress &amp; Before/After Inspector</strong> — <a href="https://cadre-image.vercel.app/image/compress">Try live ↗</a></sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center">
+      <a href="https://cadre-image.vercel.app/pdf/organize">
+        <img src="./docs/screenshots/04-pdf-organize.png" alt="Cadre Visual PDF Organize & Split" width="100%" />
+      </a>
+      <br />
+      <sub><strong>Visual PDF Organize &amp; Split</strong> — <a href="https://cadre-image.vercel.app/pdf/organize">Try live ↗</a></sub>
+    </td>
+    <td width="50%" align="center">
+      <a href="https://cadre-image.vercel.app/docs/convert">
+        <img src="./docs/screenshots/05-doc-convert.png" alt="Cadre Document & Word (.docx) Converter" width="100%" />
+      </a>
+      <br />
+      <sub><strong>Document &amp; Word (.docx) Converter</strong> — <a href="https://cadre-image.vercel.app/docs/convert">Try live ↗</a></sub>
+    </td>
+  </tr>
+</table>
 
 ---
 
